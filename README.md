@@ -20,6 +20,31 @@ php artisan vendor:publish --tag=password-policy-config
 php artisan vendor:publish --tag=password-policy-translations
 ```
 
+## Install command
+
+```bash
+php artisan password-policy:install
+```
+
+It asks the setup questions, every one a choice, then writes `config/password-policy.php` and, if you use the history table, publishes its migration. Nothing is written until the last answer, so stopping it halfway changes nothing.
+
+| Question | Asked when | Preselected |
+| --- | --- | --- |
+| Overwrite `config/password-policy.php`? | the config is already published | no |
+| Turn on the breach check? | always | yes |
+| When the breach service can't answer: `allow` or `reject` | the breach check is on | `allow` |
+| Which algorithm does your hashing driver use? | `hashing.driver` isn't `bcrypt`, `argon` or `argon2id` | I don't know (stops: set `hash_algorithm` yourself) |
+| How does your app hash passwords for history? `typed`, `nfc`, `unknown` | always | `typed` |
+| Use the password history table? | always | yes |
+| How many passwords are checked, the current one included? 3, 5, 10 | the history table is on | 5 |
+| Turn on the live check route? | always | no |
+| Live-check requests a minute per IP address: 15, 30, 60 | the live check is on | 30 |
+| Refuse passwords built from your app's name and domain? | `app.name` or `app.url` is set | yes |
+
+Then it runs `password-policy:check` and exits with its code. With `--no-interaction` every question takes its preselected answer; it stops, writing nothing, when the config is already published or the hashing driver is a custom one.
+
+It doesn't ask about blocklist files: with the breach check off, add one in the config, or the check fails.
+
 ## Config
 
 `config/password-policy.php` holds the core's settings under the core's names (`min_length`, `max_length`, `history`, `context_words` and the rest), plus two groups:
@@ -181,6 +206,10 @@ php artisan password-policy:check
 It builds the policy from your config, loads every blocklist, and prints the policy's diagnostics, such as the byte limit of bcrypt. It also warns when Laravel's default password rule (`Password::defaults()`) asks for composition rules, which NIST SP 800-63B asks verifiers not to. Where that rule is empty, as the starter kits' is outside production, it says so: run the command in production too.
 
 It exits with `1` when the config can't build a policy, and `0` otherwise.
+
+## AI agents
+
+The package ships guidelines for [Laravel Boost](https://github.com/laravel/boost) in `resources/boost/guidelines/core.blade.php`: ten rules for AI agents working in your app, such as saving the old hash on every password change and never asking for composition rules. Boost adds them to your agent files when you run `php artisan boost:install` or `boost:update`. Without Boost, `password-policy:install` says how to install it.
 
 ## Messages
 

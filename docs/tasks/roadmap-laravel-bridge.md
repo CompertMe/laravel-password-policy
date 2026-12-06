@@ -26,6 +26,8 @@ Build order on the branch: S1, S2, S3, S4 (Q8).
 | [T001](T001-foundation/task.md) | Foundation: package, config, validation rule, translations | Done | — | — |
 | [T002](T002-history/task.md) | History table and hash verifier | Done | T001 | — |
 | [T003](T003-live-check-command/task.md) | Live check and check command | Done | T001 | — |
+| [T004](T004-install-command-guidelines/task.md) | Install command and AI-agent guidelines | Done | T002, T003 | — |
+| [T005](T005-extending-skill/task.md) | Custom rules hook and extending skill | Draft | T004 | — |
 
 ## Tasks
 
@@ -55,7 +57,7 @@ Decide when planning:
 - The route's path, method and name, the request fields for the password and the user's words, and the answer to a refused (rate-limited) request.
 - How the command reads Laravel's default password rule to find composition rules (P002-R8).
 
-### S4 Install command and AI-agent guidelines · depends on S2, S3
+### S4 → T004 Install command and AI-agent guidelines · depends on S2, S3
 
 `password-policy:install`, which asks the setup questions with choices only and writes the config and the migration at the end, plus the Laravel Boost guidelines file with the ten rules and the `password-policy-extending` skill. (P002-R1, P002-R10–R25, P003-R4, P003-R5)
 

@@ -36,7 +36,7 @@ final class PasswordPolicyServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckCommand::class]);
+            $this->commands([CheckCommand::class, InstallCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/password-policy.php' => config_path('password-policy.php'),
