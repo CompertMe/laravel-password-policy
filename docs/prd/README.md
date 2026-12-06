@@ -6,7 +6,7 @@
 
 ## Numbering
 
-- One decision per PRD; P001 covers the whole bridge by choice. IDs are `P###`; rules are `P###-R#`; file names are `P###-short-kebab-title.md`, or `P###-feature--decision.md` when a feature is split into several PRDs.
+- One decision per PRD; the bridge is split in two by choice: P001 validation and history, P002 developer tools. IDs are `P###`; rules are `P###-R#`; file names are `P###-short-kebab-title.md`, or `P###-feature--decision.md` when a feature is split into several PRDs.
 - Numbers are never reused or renumbered.
 - To change an accepted decision, write a new PRD that supersedes it ("Superseded by P0xx"), amends named rules ("Amended by P0yy (R1, R4)"), or makes an exception to one ("Exception in P0yy-R3 (to R13)"). The old file's text is never edited, apart from the allowed edits listed in the prd skill.
 
@@ -14,6 +14,7 @@
 
 | Status | Meaning |
 | --- | --- |
+| Draft | Being written or reopened for review; not in force. |
 | Proposed | Written, waiting for approval. Stays here while any question is Open. |
 | Accepted | No question is Open, and the person who makes product decisions approved this written version. Engineers can build it. |
 | Rejected | Considered and not adopted. Kept for history. |
@@ -32,7 +33,8 @@
 
 | ID | Title | Area | Status |
 | --- | --- | --- | --- |
-| [P001](P001-laravel-bridge.md) | Laravel bridge | The whole bridge package | Accepted |
+| [P001](P001-laravel-bridge--validation-and-history.md) | Laravel bridge: validation and history | The validation rule, config, screening, messages and the history table | Accepted |
+| [P002](P002-laravel-bridge--developer-tools.md) | Laravel bridge: developer tools | The live check, the check and install commands, and the AI-agent guidelines | Accepted |
 
 ## Glossary
 
@@ -48,3 +50,7 @@
 | --- | --- |
 | 2026-12-05 | Split confirmed as two PRDs (the bridge, and pre-hashing before bcrypt), then reduced to one when CompertMe decided the bridge does no hashing (P001-Q14) |
 | 2026-12-05 | P001 added and accepted: the whole bridge, validation only (no hashing, pre-hashing, storage or login changes) |
+| 2026-12-06 | P001 reopened as Draft by CompertMe to review it from the start and restructure the bridge into two PRDs: P001 validation and history (renamed to `P001-laravel-bridge--validation-and-history.md`), P002 developer tools (live check, check and install commands, AI-agent guidelines). Edited in place by CompertMe's choice, instead of a superseding PRD; nothing was built on it and it was never pushed |
+| 2026-12-06 | P001 reviewed from the start and accepted again: manual history saving only, the hash algorithm from `hashing.driver`, the history verifier following the driver, and the live check and commands moved to P002 |
+| 2026-12-06 | P002 added and accepted: the live check and check command (from P001), the install command with choices only, and the AI-agent guidelines and skill for Laravel Boost |
+| 2026-12-06 | P001 corrected, no change in meaning: its Decision names P002 as written instead of "not written yet"; approved again by CompertMe |
