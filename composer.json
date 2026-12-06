@@ -1,0 +1,58 @@
+{
+    "name": "compertme/laravel-password-policy",
+    "description": "Laravel bridge for compertme/password-policy: a NIST SP 800-63B validation rule, config and translations.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "password", "validation", "nist", "password-policy"],
+    "authors": [
+        {"name": "Hesham Ghoniem", "role": "Developer"},
+        {"name": "CompertMe", "homepage": "https://github.com/CompertMe"}
+    ],
+    "require": {
+        "php": "^8.2",
+        "compertme/password-policy": "^1.0.1",
+        "guzzlehttp/guzzle": "^7.8",
+        "illuminate/http": "^12.0|^13.0",
+        "illuminate/support": "^12.0|^13.0",
+        "illuminate/translation": "^12.0|^13.0",
+        "illuminate/validation": "^12.0|^13.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0",
+        "pestphp/pest-plugin-laravel": "^3.0|^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "CompertMe\\LaravelPasswordPolicy\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "CompertMe\\LaravelPasswordPolicy\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "CompertMe\\LaravelPasswordPolicy\\PasswordPolicyServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "analyse": "phpstan analyse"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.2.0"
+        },
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
