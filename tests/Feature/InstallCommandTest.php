@@ -161,7 +161,8 @@ it('stops on "I don\'t know", or with a custom driver and --no-interaction (T004
     [$code, $output] = install($lines, $parameters);
 
     expect($code)->toBe(1)
-        ->and($output)->toContain('Set hash_algorithm in config/password-policy.php')
+        ->and($output)->toContain('set hash_algorithm in it, then run php artisan password-policy:check')
+        ->and($output)->not->toContain('password-policy:install again')
         ->and(config_path('password-policy.php'))->not->toBeFile()
         ->and(publishedMigrations())->toBe([]);
 })->with([

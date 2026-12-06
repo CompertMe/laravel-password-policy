@@ -54,7 +54,7 @@ final class InstallCommand extends Command
             ), self::DONT_KNOW);
 
             if ($algorithm === self::DONT_KNOW) {
-                $this->components->error('Set hash_algorithm in config/password-policy.php, then run password-policy:install again.');
+                $this->components->error('Set this up by hand: publish the config (php artisan vendor:publish --tag=password-policy-config), set hash_algorithm in it, then run php artisan password-policy:check.');
 
                 return self::FAILURE;
             }

@@ -18,6 +18,23 @@ it('names an unknown key (T001-AC3)', function () {
     messagesFor('quiet-harbor-lantern-91', PasswordPolicyRule::for([], []));
 })->throws(InvalidConfiguration::class, 'min_lenght');
 
+it('names an unknown key inside a group of the bridge\'s settings (P001-A1)', function (string $key) {
+    config(["password-policy.{$key}" => true]);
+
+    messagesFor('quiet-harbor-lantern-91', PasswordPolicyRule::for([], []));
+})->throws(InvalidConfiguration::class)->with([
+    'blocklists' => ['blocklists.fils'],
+    'breach_check' => ['breach_check.enbled'],
+    'live_check' => ['live_check.enabeld'],
+]);
+
+it('names the misspelled key in the error (P001-A1)', function () {
+    config(['password-policy.breach_check.enbled' => false]);
+
+    expect(fn () => messagesFor('quiet-harbor-lantern-91', PasswordPolicyRule::for([], [])))
+        ->toThrow(InvalidConfiguration::class, 'Unknown password-policy.breach_check setting(s): enbled.');
+});
+
 it('refuses repeated passwords with the published config unchanged (T001-AC4)', function () {
     expect(messagesFor('aaaaaaaaaaaaaaaa', PasswordPolicyRule::for([], [])))
         ->toBe([sentence('blocklisted')]);

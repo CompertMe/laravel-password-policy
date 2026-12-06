@@ -22,6 +22,13 @@ use Illuminate\Contracts\Config\Repository;
  */
 final class PolicyFactory
 {
+    /** The keys each group of the bridge's own settings accepts (P001-A1). */
+    private const GROUP_KEYS = [
+        'blocklists' => ['files', 'patterns'],
+        'breach_check' => ['enabled', 'on_unavailable', 'timeout'],
+        'live_check' => ['enabled', 'per_minute'],
+    ];
+
     private const KNOWN_DRIVERS = ['bcrypt', 'argon', 'argon2id'];
 
     private ?PasswordPolicy $base = null;
@@ -117,6 +124,19 @@ final class PolicyFactory
     {
         /** @var array<string, mixed> $settings */
         $settings = (array) $this->config->get('password-policy', []);
+
+        foreach (self::GROUP_KEYS as $group => $allowed) {
+            $unknown = array_diff(array_keys((array) ($settings[$group] ?? [])), $allowed);
+
+            if ($unknown !== []) {
+                throw new InvalidConfiguration(sprintf(
+                    'Unknown password-policy.%s setting(s): %s. Allowed: %s.',
+                    $group,
+                    implode(', ', $unknown),
+                    implode(', ', $allowed),
+                ));
+            }
+        }
 
         $policy = PasswordPolicy::fromArray(array_diff_key($settings, array_flip([
             'hash_algorithm', 'blocklists', 'breach_check', 'live_check',
