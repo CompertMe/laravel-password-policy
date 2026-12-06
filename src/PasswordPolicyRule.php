@@ -8,7 +8,9 @@ use Closure;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
 use CompertMe\PasswordPolicy\UserContext;
 use CompertMe\PasswordPolicy\Violation;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Lang;
@@ -46,6 +48,7 @@ final class PasswordPolicyRule implements ValidationRule
 
     /**
      * The words from the user's passwordPolicyWords(), and the user's hashes.
+     * Without hashes, a user model's come from PasswordHistory.
      *
      * @param  iterable<string>|null  $hashes
      */
@@ -69,18 +72,22 @@ final class PasswordPolicyRule implements ValidationRule
             return;
         }
 
-        if (! $this->withoutUserData && $this->hashes === null && $this->historyIsOn()) {
-            throw new InvalidConfiguration(
-                "PasswordPolicyRule needs the user's hashes while history is on. "
-                .'Pass them, or turn history off in config/password-policy.php.'
-            );
+        $hashes = $this->hashes;
+
+        if (! $this->withoutUserData && $hashes === null && $this->historyIsOn()) {
+            $hashes = $this->user instanceof Authenticatable && $this->user instanceof Model
+                ? app(PasswordHistory::class)->hashesFor($this->user)
+                : throw new InvalidConfiguration(
+                    "PasswordPolicyRule needs the user's hashes while history is on. "
+                    .'Pass them, or turn history off in config/password-policy.php.'
+                );
         }
 
         $policy = app(PolicyFactory::class)->policy();
 
         $words = $this->user?->passwordPolicyWords() ?? $this->words;
 
-        $result = $policy->check($value, new UserContext($words, $this->hashes ?? []));
+        $result = $policy->check($value, new UserContext($words, $hashes ?? []));
 
         foreach ($result->violations() as $violation) {
             $fail(self::message($violation));

@@ -11,8 +11,11 @@
 */
 
 use CompertMe\LaravelPasswordPolicy\PasswordPolicyRule;
+use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\HistoryUser;
 use CompertMe\LaravelPasswordPolicy\Tests\TestCase;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 
@@ -53,4 +56,30 @@ function fakeRange(mixed $response): void
     Http::swap(new Factory(app('events')));
     Http::preventStrayRequests();
     Http::fake(['api.pwnedpasswords.com/range/*' => is_string($response) ? Http::response($response) : $response]);
+}
+
+/** A saved user whose password is $password. */
+function historyUser(string $password, string $class = HistoryUser::class): HistoryUser
+{
+    $user = new $class;
+    $user->forceFill(['name' => 'Mona', 'email' => uniqid().'@example.test', 'password' => Hash::make($password)])->save();
+
+    return $user;
+}
+
+/** Changes the password the way the README says: save the old hash, then store the new one. */
+function changePassword(HistoryUser $user, string $password): void
+{
+    $user->rememberPassword();
+    $user->forceFill(['password' => Hash::make($password)])->save();
+}
+
+/**
+ * The user's saved hashes, oldest first.
+ *
+ * @return list<string>
+ */
+function savedHashes(HistoryUser $user): array
+{
+    return DB::table('password_history')->where('user_id', $user->getKey())->orderBy('id')->pluck('hash')->all();
 }

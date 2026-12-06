@@ -10,12 +10,13 @@ use CompertMe\PasswordPolicy\BreachCheckers\HaveIBeenPwned;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
 use CompertMe\PasswordPolicy\OnUnavailable;
 use CompertMe\PasswordPolicy\PasswordPolicy;
+use CompertMe\PasswordPolicy\Rules\NotRecentlyUsed;
 use GuzzleHttp\Psr7\HttpFactory;
 use Illuminate\Contracts\Config\Repository;
 
 /**
  * Builds the policy from config/password-policy.php once per process, and
- * applies the hash algorithm on every check.
+ * applies the hash algorithm and the hash verifier on every check.
  *
  * @internal
  */
@@ -32,6 +33,38 @@ final class PolicyFactory
     {
         $base = $this->base ??= $this->build();
 
+        $driver = $this->config->get('hashing.driver', 'bcrypt');
+        $driver = is_string($driver) ? $driver : '';
+        $known = in_array(strtolower($driver), self::KNOWN_DRIVERS, true);
+
+        $policy = $this->withByteLimit($base, $driver, $known);
+
+        return $known ? $policy : $policy->withHashVerifier(new LaravelHashVerifier);
+    }
+
+    /**
+     * How many saved hashes a user keeps (the history limit minus the current
+     * one), or null while history is off.
+     *
+     * @throws InvalidConfiguration
+     */
+    public function historyRowsToKeep(): ?int
+    {
+        // Building the base checks history and history_limit the core's way.
+        $this->base ??= $this->build();
+
+        if (! $this->bool('password-policy.history', true)) {
+            return null;
+        }
+
+        $limit = $this->config->get('password-policy.history_limit', NotRecentlyUsed::DEFAULT_LIMIT);
+
+        return (is_numeric($limit) ? (int) $limit : NotRecentlyUsed::DEFAULT_LIMIT) - 1;
+    }
+
+    /** @throws InvalidConfiguration */
+    private function withByteLimit(PasswordPolicy $base, string $driver, bool $known): PasswordPolicy
+    {
         $algorithm = $this->config->get('password-policy.hash_algorithm');
         $maxBytes = $this->config->get('password-policy.max_bytes');
 
@@ -52,10 +85,7 @@ final class PolicyFactory
             return $base;
         }
 
-        $driver = $this->config->get('hashing.driver', 'bcrypt');
-        $driver = is_string($driver) ? $driver : '';
-
-        if (! in_array(strtolower($driver), self::KNOWN_DRIVERS, true)) {
+        if (! $known) {
             throw new InvalidConfiguration(
                 "Laravel's hashing driver '{$driver}' isn't one the password policy knows. "
                 .'Set hash_algorithm or max_bytes in config/password-policy.php.'

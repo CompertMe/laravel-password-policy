@@ -12,6 +12,23 @@ abstract class TestCase extends Orchestra
         return [PasswordPolicyServiceProvider::class];
     }
 
+    protected function defineEnvironment($app): void
+    {
+        // The MySQL CI job sets DB_CONNECTION=mysql; everything else runs on SQLite in memory.
+        if (getenv('DB_CONNECTION') !== 'mysql') {
+            $app['config']->set('database.default', 'testing');
+            $app['config']->set('database.connections.testing.foreign_key_constraints', true);
+        }
+
+        $app['config']->set('hashing.bcrypt.rounds', 4);
+    }
+
+    protected function defineDatabaseMigrations(): void
+    {
+        $this->loadLaravelMigrations();
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

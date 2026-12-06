@@ -24,7 +24,7 @@ Build order on the branch: S1, S2, S3, S4 (Q8).
 | ID | Title | Status | Depends on | Group |
 | --- | --- | --- | --- | --- |
 | [T001](T001-foundation/task.md) | Foundation: package, config, validation rule, translations | Done | — | — |
-| [T002](T002-history/task.md) | History table and hash verifier | Ready | T001 | — |
+| [T002](T002-history/task.md) | History table and hash verifier | Done | T001 | — |
 
 ## Tasks
 

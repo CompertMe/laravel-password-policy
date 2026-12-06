@@ -50,11 +50,14 @@ PasswordPolicyRule::for([$request->name, $request->email], []);
 // Words from the user model (implement HasPasswordPolicyWords), and hashes.
 PasswordPolicyRule::forUser($user, [$user->getAuthPassword()]);
 
+// Words and the saved hashes, for a user model. Needs the migration from Password history.
+PasswordPolicyRule::forUser($user);
+
 // No user data, said explicitly.
 PasswordPolicyRule::withoutUserData();
 ```
 
-The hashes are needed while `history` is on in the config.
+The hashes are needed while `history` is on in the config: pass them, or use `forUser($user)` once the history table exists.
 
 ```php
 use CompertMe\LaravelPasswordPolicy\HasPasswordPolicyWords;
@@ -78,9 +81,67 @@ If your app is built on a Laravel starter kit, replace Laravel's default passwor
 // Registration: no user yet, so no hashes.
 'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::for([$input['name'], $input['email']], [])],
 
-// Password reset and password update: the user's words and current hash.
-'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::forUser($user, [$user->getAuthPassword()])],
+// Password reset and password update: the user's words and hashes.
+// Without the history table (see Password history), pass [$user->getAuthPassword()] as the hashes.
+'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::forUser($user)],
 ```
+
+## Password history
+
+Publish the migration and run it:
+
+```bash
+php artisan vendor:publish --tag=password-policy-migrations
+php artisan migrate
+```
+
+The `password_history` table's `user_id` is a `foreignId` on `users`. If your users have UUID or ULID keys, change `foreignId` to `foreignUuid` or `foreignUlid` in the published migration before you run it. Deleting a user removes their rows; a soft delete keeps them.
+
+Add the trait to the user model:
+
+```php
+use CompertMe\LaravelPasswordPolicy\HasPasswordHistory;
+
+class User extends Authenticatable implements HasPasswordPolicyWords
+{
+    use HasPasswordHistory;
+}
+```
+
+The package saves nothing on its own. Wherever a password changes, call `rememberPassword()` before the new password is stored, inside one `DB::transaction()` with the change. It saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user.
+
+Right after install the table is empty, so only each user's current password is known; earlier passwords are caught once users change them.
+
+Fortify's `UpdateUserPassword` action (`app/Actions/Fortify/UpdateUserPassword.php`):
+
+```php
+DB::transaction(function () use ($user, $input) {
+    $user->rememberPassword();
+    $user->forceFill(['password' => Hash::make($input['password'])])->save();
+});
+```
+
+Fortify's `ResetUserPassword` action (`app/Actions/Fortify/ResetUserPassword.php`), in `reset()`:
+
+```php
+DB::transaction(function () use ($user, $input) {
+    $user->rememberPassword();
+    $user->forceFill(['password' => Hash::make($input['password'])])->save();
+});
+```
+
+The starter kit's `SecurityController::update()` (`app/Http/Controllers/Settings/SecurityController.php`):
+
+```php
+DB::transaction(function () use ($request) {
+    $request->user()->rememberPassword();
+    $request->user()->update(['password' => $request->password]);
+});
+```
+
+`PasswordPolicyRule::forUser($user)` reads the current hash and the saved ones. Without the trait, use `app(PasswordHistory::class)->remember($user)` and `hashesFor($user)`.
+
+With a hashing driver other than `bcrypt`, `argon` and `argon2id`, the history check uses Laravel's `Hash::check()`; a hash the hasher refuses counts as no match.
 
 ## Messages
 
