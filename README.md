@@ -57,16 +57,16 @@ php artisan vendor:publish --tag=password-policy-translations
 
 | Question | Asked when | Preselected |
 | --- | --- | --- |
-| Overwrite `config/password-policy.php`? | the config is already published | no |
-| Turn on the breach check? | always | yes |
-| When the breach service can't answer: `allow` or `reject` | the breach check is on | `allow` |
-| Which algorithm does your hashing driver use? | `hashing.driver` isn't `bcrypt`, `argon` or `argon2id` | I don't know (stops: set `hash_algorithm` yourself) |
-| How does your app hash passwords for history? `typed`, `nfc`, `unknown` | always | `typed` |
-| Use the password history table? | always | yes |
-| How many passwords are checked, the current one included? 3, 5, 10 | the history table is on | 5 |
-| Turn on the live check route? | always | no |
-| Live-check requests a minute per IP address: 15, 30, 60 | the live check is on | 30 |
-| Refuse passwords built from your app's name and domain? | `app.name` or `app.url` is set | yes |
+| `config/password-policy.php` already exists. Replace it? | the config is already published | no |
+| Refuse passwords that appeared in known data breaches? | always | yes |
+| If Have I Been Pwned is down, what happens to the password? `allow` or `reject` | the breach check is on | `allow` |
+| Hashing driver is custom. Which algorithm does it use? | `hashing.driver` isn't `bcrypt`, `argon` or `argon2id` | I don't know (stops: set `hash_algorithm` yourself) |
+| Does your app hash passwords exactly as typed? `typed`, `nfc`, `unknown` | always | `typed` |
+| Refuse passwords the user used recently? | always | yes |
+| How many recent passwords are refused, the current one included? 3, 5, 10 | the history table is on | 5 |
+| Add a route that checks the password while the user types? | always | no |
+| How many live checks may one IP address send per minute? 15, 30, 60 | the live check is on | 30 |
+| Refuse passwords built from your app's name or domain? | `app.name` or `app.url` is set | yes |
 
 Then it runs `password-policy:check` and exits with its code. With `--no-interaction`, every question takes its preselected answer. It stops without writing anything when the config is already published or the hashing driver is a custom one.
 

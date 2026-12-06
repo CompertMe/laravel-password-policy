@@ -30,7 +30,7 @@ function choices(array $options): array
     return [...array_keys($options), ...array_values($options)];
 }
 
-const HASHED_FORMS = ['typed' => 'typed: as the user typed them, as Laravel does', 'nfc' => 'nfc', 'unknown' => 'unknown: both forms'];
+const HASHED_FORMS = ['typed' => "typed: yes, as typed (Laravel's default)", 'nfc' => 'nfc: no, NFC-normalized first', 'unknown' => 'unknown: not sure (checks both)'];
 
 /** @return list<string> */
 function publishedMigrations(): array
@@ -104,14 +104,14 @@ it('finds each replaced line once in the package config (T004-Q1)', function (st
 
 it('writes every answer, asking only choices (T004-AC2, T004-AC12)', function () {
     $this->artisan('password-policy:install')
-        ->expectsConfirmation('Turn on the breach check (Have I Been Pwned)?', 'yes')
-        ->expectsChoice("When the breach service can't answer:", 'reject', choices(['allow' => 'allow', 'reject' => 'reject']))
-        ->expectsChoice('How does your app hash passwords for history?', 'nfc', choices(HASHED_FORMS))
-        ->expectsConfirmation('Use the password history table?', 'yes')
-        ->expectsChoice('How many passwords are checked, the current one included?', '10', choices(['3' => '3', '5' => '5', '10' => '10']))
-        ->expectsConfirmation('Turn on the live check route?', 'yes')
-        ->expectsChoice('Live-check requests a minute per IP address:', '60', choices(['15' => '15', '30' => '30', '60' => '60']))
-        ->expectsConfirmation("Refuse passwords built from 'Acme Widgets', 'acme.test'?", 'yes')
+        ->expectsConfirmation('Refuse passwords that appeared in known data breaches?', 'yes')
+        ->expectsChoice('If Have I Been Pwned is down, what happens to the password?', 'reject', choices(['allow' => 'allow: accept it', 'reject' => 'reject: refuse it']))
+        ->expectsChoice('Does your app hash passwords exactly as typed?', 'nfc', choices(HASHED_FORMS))
+        ->expectsConfirmation('Refuse passwords the user used recently?', 'yes')
+        ->expectsChoice('How many recent passwords are refused, the current one included?', '10', choices(['3' => '3', '5' => '5', '10' => '10']))
+        ->expectsConfirmation('Add a route that checks the password while the user types?', 'yes')
+        ->expectsChoice('How many live checks may one IP address send per minute?', '60', choices(['15' => '15', '30' => '30', '60' => '60']))
+        ->expectsConfirmation("Refuse passwords built from your app's name or domain?", 'yes')
         ->assertExitCode(0)
         ->run();
 
@@ -128,11 +128,11 @@ it('writes every answer, asking only choices (T004-AC2, T004-AC12)', function ()
 
 it('skips the outage question when the breach check is off (T004-AC3)', function () {
     $this->artisan('password-policy:install')
-        ->expectsConfirmation('Turn on the breach check (Have I Been Pwned)?', 'no')
-        ->expectsChoice('How does your app hash passwords for history?', 'typed', choices(HASHED_FORMS))
-        ->expectsConfirmation('Use the password history table?', 'no')
-        ->expectsConfirmation('Turn on the live check route?', 'no')
-        ->expectsConfirmation("Refuse passwords built from 'Acme Widgets', 'acme.test'?", 'no')
+        ->expectsConfirmation('Refuse passwords that appeared in known data breaches?', 'no')
+        ->expectsChoice('Does your app hash passwords exactly as typed?', 'typed', choices(HASHED_FORMS))
+        ->expectsConfirmation('Refuse passwords the user used recently?', 'no')
+        ->expectsConfirmation('Add a route that checks the password while the user types?', 'no')
+        ->expectsConfirmation("Refuse passwords built from your app's name or domain?", 'no')
         ->run();
 
     expect(writtenConfig()['breach_check']['enabled'])->toBeFalse()
@@ -143,13 +143,13 @@ it('asks for the algorithm only with a custom driver (T004-AC4)', function () {
     config(['hashing.driver' => 'legacy']);
 
     $this->artisan('password-policy:install')
-        ->expectsConfirmation('Turn on the breach check (Have I Been Pwned)?', 'yes')
-        ->expectsChoice("When the breach service can't answer:", 'allow', choices(['allow' => 'allow', 'reject' => 'reject']))
-        ->expectsChoice("Which algorithm does your 'legacy' hashing driver use?", 'argon2id', choices(['bcrypt' => 'bcrypt', 'argon2id' => 'argon2id', 'argon' => 'argon', 'dont-know' => "I don't know"]))
-        ->expectsChoice('How does your app hash passwords for history?', 'typed', choices(HASHED_FORMS))
-        ->expectsConfirmation('Use the password history table?', 'no')
-        ->expectsConfirmation('Turn on the live check route?', 'no')
-        ->expectsConfirmation("Refuse passwords built from 'Acme Widgets', 'acme.test'?", 'no')
+        ->expectsConfirmation('Refuse passwords that appeared in known data breaches?', 'yes')
+        ->expectsChoice('If Have I Been Pwned is down, what happens to the password?', 'allow', choices(['allow' => 'allow: accept it', 'reject' => 'reject: refuse it']))
+        ->expectsChoice("Hashing driver 'legacy' is custom. Which algorithm does it use?", 'argon2id', choices(['bcrypt' => 'bcrypt', 'argon2id' => 'argon2id', 'argon' => 'argon', 'dont-know' => "I don't know"]))
+        ->expectsChoice('Does your app hash passwords exactly as typed?', 'typed', choices(HASHED_FORMS))
+        ->expectsConfirmation('Refuse passwords the user used recently?', 'no')
+        ->expectsConfirmation('Add a route that checks the password while the user types?', 'no')
+        ->expectsConfirmation("Refuse passwords built from your app's name or domain?", 'no')
         ->run();
 
     expect(writtenConfig()['hash_algorithm'])->toBe('argon2id');
@@ -193,13 +193,13 @@ it('turns history off, skips the count, the migration and the save line (T004-AC
     [, $output] = install(['', '', '', 'no']);
 
     $this->artisan('password-policy:install')
-        ->expectsConfirmation('Overwrite config/password-policy.php? Your changes in it are lost.', 'yes')
-        ->expectsConfirmation('Turn on the breach check (Have I Been Pwned)?', 'yes')
-        ->expectsChoice("When the breach service can't answer:", 'allow', choices(['allow' => 'allow', 'reject' => 'reject']))
-        ->expectsChoice('How does your app hash passwords for history?', 'typed', choices(HASHED_FORMS))
-        ->expectsConfirmation('Use the password history table?', 'no')
-        ->expectsConfirmation('Turn on the live check route?', 'no')
-        ->expectsConfirmation("Refuse passwords built from 'Acme Widgets', 'acme.test'?", 'yes')
+        ->expectsConfirmation('config/password-policy.php already exists. Replace it?', 'yes')
+        ->expectsConfirmation('Refuse passwords that appeared in known data breaches?', 'yes')
+        ->expectsChoice('If Have I Been Pwned is down, what happens to the password?', 'allow', choices(['allow' => 'allow: accept it', 'reject' => 'reject: refuse it']))
+        ->expectsChoice('Does your app hash passwords exactly as typed?', 'typed', choices(HASHED_FORMS))
+        ->expectsConfirmation('Refuse passwords the user used recently?', 'no')
+        ->expectsConfirmation('Add a route that checks the password while the user types?', 'no')
+        ->expectsConfirmation("Refuse passwords built from your app's name or domain?", 'yes')
         ->run();
 
     expect(writtenConfig())->toMatchArray(['history' => false, 'history_limit' => 5])
@@ -249,12 +249,12 @@ it('builds the app words from the name and the URL\'s host (T004-AC10, T004-AC11
 
     if ($words === null) {
         $this->artisan('password-policy:install')
-            ->expectsConfirmation('Overwrite config/password-policy.php? Your changes in it are lost.', 'yes')
-            ->expectsConfirmation('Turn on the breach check (Have I Been Pwned)?', 'yes')
-            ->expectsChoice("When the breach service can't answer:", 'allow', choices(['allow' => 'allow', 'reject' => 'reject']))
-            ->expectsChoice('How does your app hash passwords for history?', 'typed', choices(HASHED_FORMS))
-            ->expectsConfirmation('Use the password history table?', 'no')
-            ->expectsConfirmation('Turn on the live check route?', 'no')
+            ->expectsConfirmation('config/password-policy.php already exists. Replace it?', 'yes')
+            ->expectsConfirmation('Refuse passwords that appeared in known data breaches?', 'yes')
+            ->expectsChoice('If Have I Been Pwned is down, what happens to the password?', 'allow', choices(['allow' => 'allow: accept it', 'reject' => 'reject: refuse it']))
+            ->expectsChoice('Does your app hash passwords exactly as typed?', 'typed', choices(HASHED_FORMS))
+            ->expectsConfirmation('Refuse passwords the user used recently?', 'no')
+            ->expectsConfirmation('Add a route that checks the password while the user types?', 'no')
             ->run();
     }
 })->with([
