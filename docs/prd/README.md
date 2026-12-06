@@ -33,8 +33,9 @@
 
 | ID | Title | Area | Status |
 | --- | --- | --- | --- |
-| [P001](P001-laravel-bridge--validation-and-history.md) | Laravel bridge: validation and history | The validation rule, config, screening, messages and the history table | Accepted |
-| [P002](P002-laravel-bridge--developer-tools.md) | Laravel bridge: developer tools | The live check, the check and install commands, and the AI-agent guidelines | Accepted |
+| [P001](P001-laravel-bridge--validation-and-history.md) | Laravel bridge: validation and history | The validation rule, config, screening, messages and the history table | Accepted, amended by P003 |
+| [P002](P002-laravel-bridge--developer-tools.md) | Laravel bridge: developer tools | The live check, the check and install commands, and the AI-agent guidelines | Accepted, amended by P003 |
+| [P003](P003-laravel-bridge--breach-check-by-default.md) | Laravel bridge: breach check on by default | The published config's screening and the install command's breach-check defaults | Accepted |
 
 ## Glossary
 
@@ -54,3 +55,4 @@
 | 2026-12-06 | P001 reviewed from the start and accepted again: manual history saving only, the hash algorithm from `hashing.driver`, the history verifier following the driver, and the live check and commands moved to P002 |
 | 2026-12-06 | P002 added and accepted: the live check and check command (from P001), the install command with choices only, and the AI-agent guidelines and skill for Laravel Boost |
 | 2026-12-06 | P001 corrected, no change in meaning: its Decision names P002 as written instead of "not written yet"; approved again by CompertMe |
+| 2026-12-06 | P003 added and accepted: the published config turns the breach check on with `allow` as its outage choice; amends P001 (R4, R5) and P002 (R12, R21). Found while building T001 (T001-Q16) |

@@ -6,7 +6,7 @@
 | Status | Accepted |
 | Area | The live check, the check and install commands, and the AI-agent guidelines |
 | Created | 2026-12-06 |
-| Related | P001 (validation and history), which this PRD builds on; the live check and check command rules come from P001 as it stood on 2026-12-05 (P001-R22 to P001-R29) (P001-Q32) |
+| Related | P001 (validation and history), which this PRD builds on; the live check and check command rules come from P001 as it stood on 2026-12-05 (P001-R22 to P001-R29) (P001-Q32). Amended by P003 (R12, R21) |
 | Approved by | CompertMe, 2026-12-06 |
 
 ## Context
