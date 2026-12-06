@@ -23,7 +23,7 @@ final class LiveCheckController
     {
         $input = $request->validate([
             'password' => ['present', 'string'],
-            'words' => ['sometimes', 'array'],
+            'words' => ['sometimes', 'list'],
             'words.*' => ['string'],
         ]);
 

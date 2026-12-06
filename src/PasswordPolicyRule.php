@@ -82,7 +82,9 @@ final class PasswordPolicyRule implements ValidationRule
 
         $policy = app(PolicyFactory::class)->policy();
 
-        $words = $this->user?->passwordPolicyWords() ?? $this->words;
+        // Words often come straight from the request ($request->name), before their own field
+        // rules ran: an array there is that field's error, not this rule's.
+        $words = array_values(array_filter($this->user?->passwordPolicyWords() ?? $this->words, is_string(...)));
 
         $result = $policy->check($value, new UserContext($words, $hashes ?? []));
 

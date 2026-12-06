@@ -9,6 +9,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Hashing\HashManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 
 const GOOD_PASSWORD = 'quiet-harbor-lantern-91';
 
@@ -23,6 +24,17 @@ it('gives one message per problem, all at once (T001-AC9)', function () {
         sentence('too_short', ['min' => 15]),
         sentence('context_word'),
     ]);
+});
+
+it('leaves a word that is not a string to its own field\'s rules', function () {
+    $input = ['name' => ['Mona'], 'password' => GOOD_PASSWORD];
+
+    $errors = Validator::make($input, [
+        'name' => ['required', 'string'],
+        'password' => [PasswordPolicyRule::for([$input['name'], 'Cairo'], [])],
+    ])->errors();
+
+    expect($errors->keys())->toBe(['name']);
 });
 
 it('throws when words come without hashes while history is on (T001-AC10)', function () {

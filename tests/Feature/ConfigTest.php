@@ -2,11 +2,33 @@
 
 use CompertMe\LaravelPasswordPolicy\PasswordPolicyRule;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
 it('passes each core key from the config to the policy (T001-AC3)', function () {
     config(['password-policy.min_length' => 20]);
+
+    expect(messagesFor('quiet-harbor-lan', PasswordPolicyRule::for([], [])))
+        ->toBe([sentence('too_short', ['min' => 20])]);
+});
+
+it('builds the policy again when a setting changes after the first check', function () {
+    expect(messagesFor('quiet-harbor-lan', PasswordPolicyRule::for([], [])))->toBe([]);
+
+    config(['password-policy.min_length' => 20]);
+
+    expect(messagesFor('quiet-harbor-lan', PasswordPolicyRule::for([], [])))
+        ->toBe([sentence('too_short', ['min' => 20])]);
+});
+
+it('reads the config repository the container holds now, as under Octane', function () {
+    expect(messagesFor('quiet-harbor-lan', PasswordPolicyRule::for([], [])))->toBe([]);
+
+    $copy = clone app('config');
+    $copy->set('password-policy.min_length', 20);
+    app()->instance('config', $copy);
+    Config::clearResolvedInstance('config');
 
     expect(messagesFor('quiet-harbor-lan', PasswordPolicyRule::for([], [])))
         ->toBe([sentence('too_short', ['min' => 20])]);
@@ -77,8 +99,32 @@ it('names a config value of the wrong type (T001-AC20)', function (string $key, 
     'files' => ['password-policy.blocklists.files', [123]],
     'timeout 0' => ['password-policy.breach_check.timeout', 0],
     'timeout text' => ['password-policy.breach_check.timeout', 'two'],
+    'timeout under a millisecond' => ['password-policy.breach_check.timeout', '0.0001'],
+    'timeout infinite' => ['password-policy.breach_check.timeout', '1e999'],
     'hash_algorithm' => ['password-policy.hash_algorithm', 1],
 ]);
+
+it('keeps the breach check on when the app\'s breach_check group leaves out enabled', function () {
+    config(['password-policy.breach_check' => ['on_unavailable' => 'reject', 'timeout' => 2]]);
+    fakeRange(Http::response('', 503));
+
+    expect(messagesFor('quiet-harbor-lantern-91', PasswordPolicyRule::for([], [])))
+        ->toBe([sentence('breach_check_unavailable')]);
+});
+
+it('takes a timeout written as a numeric string, as env() gives it', function () {
+    config(['password-policy.breach_check.timeout' => '1.5']);
+    $timeout = null;
+    fakeRange(function ($request, array $options) use (&$timeout) {
+        $timeout = $options['timeout'] ?? null;
+
+        return Http::response(rangeAnswer('no-password-matches-this-line', 0));
+    });
+
+    messagesFor('quiet-harbor-lantern-91', PasswordPolicyRule::for([], []));
+
+    expect($timeout)->toBe(1.5);
+});
 
 it('refuses a password in a blocklist file (T001-AC4)', function () {
     $file = tempnam(sys_get_temp_dir(), 'blocklist');

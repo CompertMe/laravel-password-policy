@@ -74,6 +74,7 @@ it('refuses a request it can\'t check (T003-AC6)', function (array $body) {
     'password not a string' => [['password' => ['a']]],
     'words not strings' => [['password' => 'short', 'words' => [1]]],
     'words not a list' => [['password' => 'short', 'words' => 'Mona']],
+    'words keyed' => [['password' => 'short', 'words' => ['first' => 'Mona']]],
 ]);
 
 it('checks an empty password (T003-AC6)', function () {
@@ -125,5 +126,12 @@ it('names a wrong per_minute on the first request (T003-AC8)', function (mixed $
     enableLiveCheck(['per_minute' => $perMinute]);
 
     $this->withoutExceptionHandling()->postJson(LIVE_URL, ['password' => 'short']);
-})->with(['zero' => [0], 'text' => ['many']])
+})->with(['zero' => [0], 'text' => ['many'], 'zero text' => ['0'], 'decimal text' => ['2.5']])
     ->throws(InvalidConfiguration::class, 'password-policy.live_check.per_minute');
+
+it('takes per_minute written as a whole-number string, as env() gives it', function () {
+    enableLiveCheck(['per_minute' => '1']);
+
+    $this->postJson(LIVE_URL, ['password' => 'short'])->assertOk();
+    $this->postJson(LIVE_URL, ['password' => 'short'])->assertTooManyRequests();
+});

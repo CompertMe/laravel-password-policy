@@ -30,6 +30,20 @@ it('exits 0 with an Error diagnostic (T003-AC9)', function () {
         ->assertExitCode(0);
 });
 
+it('exits 1 naming per_minute when the live check is on with a wrong one', function () {
+    config(['password-policy.live_check' => ['enabled' => true, 'per_minute' => 0]]);
+
+    $this->artisan('password-policy:check')
+        ->expectsOutputToContain('password-policy.live_check.per_minute')
+        ->assertExitCode(1);
+});
+
+it('ignores per_minute while the live check is off', function () {
+    config(['password-policy.live_check' => ['enabled' => false, 'per_minute' => 0]]);
+
+    $this->artisan('password-policy:check')->assertExitCode(0);
+});
+
 it('never calls the breach API (T003-Q5 item 8)', function () {
     fakeRange(rangeAnswer('any-password', 1));
 

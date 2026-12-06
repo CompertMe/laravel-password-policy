@@ -33,19 +33,25 @@ final class PasswordHistory
         }
 
         $keep = $this->factory->historyRowsToKeep();
-        $hash = (string) $user->getAuthPassword();
 
-        if ($keep === null || trim($hash) === '') {
+        if ($keep === null) {
             return;
         }
 
         $db = $user->getConnection();
 
-        $db->transaction(function () use ($db, $user, $hash, $keep): void {
-            // Two saves for one user run one after the other, so the second sees the first's row.
-            $user->newQueryWithoutScopes()->whereKey($user->getKey())->lockForUpdate()->first();
+        $db->transaction(function () use ($db, $user, $keep): void {
+            // Two saves for one user run one after the other, and each reads the hash
+            // stored now, not the one its model loaded before the other save.
+            $fresh = $user->newQueryWithoutScopes()->whereKey($user->getKey())->lockForUpdate()->first();
+            $hash = $fresh instanceof Authenticatable ? (string) $fresh->getAuthPassword() : '';
 
-            $rows = fn () => $db->table(self::TABLE)->where('user_id', $user->getKey());
+            if (trim($hash) === '') {
+                return;
+            }
+
+            // Locking reads see rows other transactions committed, whatever this one read before.
+            $rows = fn () => $db->table(self::TABLE)->where('user_id', $user->getKey())->lockForUpdate();
 
             if ($rows()->orderByDesc('id')->value('hash') === $hash) {
                 return;
@@ -68,9 +74,13 @@ final class PasswordHistory
      */
     public function hashesFor(Authenticatable&Model $user): array
     {
-        $current = (string) $user->getAuthPassword();
+        // From the write connection, as the saved rows are: a replica can still hold the
+        // hash a change just replaced.
+        $stored = $user->newQueryWithoutScopes()->useWritePdo()->whereKey($user->getKey())->first();
+        $current = (string) ($stored instanceof Authenticatable ? $stored : $user)->getAuthPassword();
 
         $saved = $user->getConnection()->table(self::TABLE)
+            ->useWritePdo()
             ->where('user_id', $user->getKey())
             ->orderByDesc('id')
             ->pluck('hash')

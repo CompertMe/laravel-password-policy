@@ -18,13 +18,20 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class LaravelHttpClient implements ClientInterface
 {
+    /** The global options that only say how to reach the API; headers and credentials stay with the app's own APIs. */
+    private const TRANSPORT_OPTIONS = ['proxy', 'verify', 'cert', 'ssl_key', 'force_ip_resolve'];
+
     public function __construct(private readonly int|float $timeout) {}
 
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
-        // A fresh stack per request, so fakes registered after boot still apply.
+        // A fresh pending request per call, so fakes registered after boot apply, and so do
+        // Http::globalMiddleware() and the transport part of Http::globalOptions().
+        $pending = Http::withOptions([]);
+
         $client = new Client([
-            'handler' => Http::buildHandlerStack(),
+            ...array_intersect_key($pending->getOptions(), array_flip(self::TRANSPORT_OPTIONS)),
+            'handler' => $pending->buildHandlerStack(),
             'timeout' => $this->timeout,
             // Options PendingRequest normally adds; the stack's middleware and fakes read them.
             'laravel_data' => [],

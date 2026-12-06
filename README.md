@@ -39,7 +39,7 @@ What the user sees for the password `mona`, from a user named Mona:
 ## Requirements
 
 - PHP 8.2 or later
-- Laravel 12, or Laravel 13 with PHP 8.3 or later
+- Laravel 12.6 or later, or Laravel 13 with PHP 8.3 or later
 
 ## Setup
 
@@ -116,20 +116,30 @@ Skip this step if you turned password history off.
 Call `rememberPassword()` before the new password is stored, in one transaction with the change. In `ResetUserPassword::reset()`:
 
 ```php
-DB::transaction(function () use ($user, $input) {
+$user->getConnection()->transaction(function () use ($user, $input) {
     $user->rememberPassword();
-    $user->forceFill(['password' => $input['password']])->save();
+
+    if (! $user->forceFill(['password' => $input['password']])->save()) {
+        throw new \RuntimeException('The password change was cancelled.');
+    }
 });
 ```
 
 In `SecurityController::update()` (`app/Http/Controllers/Settings/SecurityController.php`):
 
 ```php
-DB::transaction(function () use ($request) {
-    $request->user()->rememberPassword();
-    $request->user()->update(['password' => $request->password]);
+$user = $request->user();
+
+$user->getConnection()->transaction(function () use ($user, $request) {
+    $user->rememberPassword();
+
+    if (! $user->update(['password' => $request->password])) {
+        throw new \RuntimeException('The password change was cancelled.');
+    }
 });
 ```
+
+The transaction runs on the user model's connection, where the history table is written. If a model event cancels the save, the exception rolls back the saved hash too.
 
 Both examples store the password as typed, because the starter kits' `User` model casts `password` to `hashed`. Without that cast, store `Hash::make($password)` instead.
 

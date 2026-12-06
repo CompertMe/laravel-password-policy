@@ -23,6 +23,10 @@ final class CheckCommand extends Command
         try {
             $policy = $factory->policy();
             $policy->warmUp();
+
+            if ($factory->liveCheckEnabled()) {
+                $factory->liveCheckPerMinute();
+            }
         } catch (InvalidConfiguration $e) {
             $this->components->error($e->getMessage());
 

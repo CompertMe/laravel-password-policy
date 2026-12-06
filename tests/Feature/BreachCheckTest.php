@@ -38,6 +38,27 @@ it('fails with breach_check_unavailable when the API answers 503 and the choice 
     expect(messagesFor(BREACHED, PasswordPolicyRule::for([], [])))->toBe([sentence('breach_check_unavailable')]);
 });
 
+it('takes the app\'s global proxy and TLS options, but not its headers or credentials', function () {
+    $sent = null;
+    fakeRange(function ($request, array $options) use (&$sent) {
+        $sent = [$request->headers(), $options];
+
+        return Http::response(rangeAnswer('no-password-matches-this-line', 0));
+    });
+    Http::globalOptions([
+        'proxy' => 'http://proxy.test:3128',
+        'verify' => '/etc/ssl/company-ca.pem',
+        'headers' => ['X-Api-Token' => 'for-the-app-api'],
+        'auth' => ['app-user', 'app-secret'],
+    ]);
+
+    messagesFor(BREACHED, PasswordPolicyRule::for([], []));
+
+    [$headers, $options] = $sent;
+    expect($options)->toMatchArray(['proxy' => 'http://proxy.test:3128', 'verify' => '/etc/ssl/company-ca.pem'])
+        ->and($headers)->not->toHaveKeys(['X-Api-Token', 'Authorization']);
+});
+
 it('sends the request with the configured timeout (T001-AC6)', function () {
     config(['password-policy.breach_check' => ['enabled' => true, 'on_unavailable' => 'reject', 'timeout' => 2]]);
 

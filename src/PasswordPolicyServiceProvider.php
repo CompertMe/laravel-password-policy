@@ -46,8 +46,13 @@ final class PasswordPolicyServiceProvider extends ServiceProvider
                 __DIR__.'/../lang' => $this->app->langPath('vendor/password-policy'),
             ], 'password-policy-translations');
 
-            $this->publishesMigrations([
-                __DIR__.'/../database/migrations/create_password_history_table.php' => database_path('migrations/'.date('Y_m_d_His').'_create_password_history_table.php'),
+            // An app that already has the migration gets it at the same path, so publishing
+            // again skips it (or, with --force, overwrites it) instead of adding a second one.
+            $published = glob(database_path('migrations/*_create_password_history_table.php')) ?: [];
+
+            $this->publishes([
+                __DIR__.'/../database/migrations/create_password_history_table.php' => $published[0]
+                    ?? database_path('migrations/'.date('Y_m_d_His').'_create_password_history_table.php'),
             ], 'password-policy-migrations');
         }
     }

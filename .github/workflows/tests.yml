@@ -50,7 +50,9 @@ jobs:
         run: composer config platform.php ${{ matrix.php }}
 
       - name: Pick the Laravel version
-        run: composer require --no-update --no-interaction "illuminate/support:^${{ matrix.laravel }}.0" "orchestra/testbench:${{ matrix.laravel == '12' && '^10.0' || '^11.0' }}" --dev
+        run: |
+          composer require --no-update --no-interaction "laravel/framework:${{ matrix.laravel == '12' && '^12.6' || '^13.0' }}"
+          composer require --no-update --no-interaction --dev "orchestra/testbench:${{ matrix.laravel == '12' && '^10.0' || '^11.0' }}"
 
       - name: Install dependencies
         run: composer update --no-interaction --no-progress --prefer-dist --with-all-dependencies ${{ matrix.deps == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
@@ -59,7 +61,7 @@ jobs:
         run: vendor/bin/pest
 
   mysql:
-    name: History lock on MySQL
+    name: History on MySQL
     runs-on: ubuntu-latest
 
     services:
@@ -84,8 +86,8 @@ jobs:
       - name: Install dependencies
         run: composer update --no-interaction --no-progress --prefer-dist
 
-      - name: Run the history lock test on MySQL
-        run: vendor/bin/pest tests/Feature/HistoryLockTest.php
+      - name: Run the history tests on MySQL
+        run: vendor/bin/pest tests/Feature/HistoryLockTest.php tests/Feature/HistoryTest.php tests/Feature/HistoryVerifierTest.php
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1

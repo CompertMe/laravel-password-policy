@@ -47,6 +47,7 @@ it('shows the * sentence for a code it has no sentence for (T001-AC15)', functio
             return new Violation('company_name');
         }
     }));
+    (new ReflectionProperty($factory, 'builtFrom'))->setValue($factory, config('password-policy'));
 
     expect(messagesFor('quiet-harbor-lantern-91', PasswordPolicyRule::for([], [])))->toBe([sentence('*')]);
 });

@@ -12,11 +12,13 @@ use CompertMe\PasswordPolicy\OnUnavailable;
 use CompertMe\PasswordPolicy\PasswordPolicy;
 use CompertMe\PasswordPolicy\Rules\NotRecentlyUsed;
 use GuzzleHttp\Psr7\HttpFactory;
-use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Facades\Config;
 
 /**
- * Builds the policy from config/password-policy.php once per process, and
- * applies the hash algorithm and the hash verifier on every check.
+ * Builds the policy from config/password-policy.php, again only when those
+ * settings change, and applies the hash algorithm and the hash verifier on
+ * every check. Config is read through the facade, so an Octane request or a
+ * queue job sees its own copy.
  *
  * @internal
  */
@@ -33,14 +35,15 @@ final class PolicyFactory
 
     private ?PasswordPolicy $base = null;
 
-    public function __construct(private readonly Repository $config) {}
+    /** The settings $base was built from. */
+    private mixed $builtFrom = null;
 
     /** @throws InvalidConfiguration */
     public function policy(): PasswordPolicy
     {
-        $base = $this->base ??= $this->build();
+        $base = $this->base();
 
-        $driver = $this->config->get('hashing.driver', 'bcrypt');
+        $driver = Config::get('hashing.driver', 'bcrypt');
         $driver = is_string($driver) ? $driver : '';
         $known = in_array(strtolower($driver), self::KNOWN_DRIVERS, true);
 
@@ -58,13 +61,13 @@ final class PolicyFactory
     public function historyRowsToKeep(): ?int
     {
         // Building the base checks history and history_limit the core's way.
-        $this->base ??= $this->build();
+        $this->base();
 
         if (! $this->bool('password-policy.history', true)) {
             return null;
         }
 
-        $limit = $this->config->get('password-policy.history_limit', NotRecentlyUsed::DEFAULT_LIMIT);
+        $limit = Config::get('password-policy.history_limit', NotRecentlyUsed::DEFAULT_LIMIT);
 
         return (is_numeric($limit) ? (int) $limit : NotRecentlyUsed::DEFAULT_LIMIT) - 1;
     }
@@ -78,7 +81,12 @@ final class PolicyFactory
     /** @throws InvalidConfiguration */
     public function liveCheckPerMinute(): int
     {
-        $perMinute = $this->config->get('password-policy.live_check.per_minute', 30);
+        $perMinute = Config::get('password-policy.live_check.per_minute', 30);
+
+        // env() gives strings: '60' counts as 60.
+        if (is_string($perMinute) && preg_match('/^\d+$/', $perMinute) === 1) {
+            $perMinute = (int) $perMinute;
+        }
 
         if (! is_int($perMinute) || $perMinute < 1) {
             throw new InvalidConfiguration('password-policy.live_check.per_minute must be a whole number of requests, at least 1.');
@@ -90,8 +98,8 @@ final class PolicyFactory
     /** @throws InvalidConfiguration */
     private function withByteLimit(PasswordPolicy $base, string $driver, bool $known): PasswordPolicy
     {
-        $algorithm = $this->config->get('password-policy.hash_algorithm');
-        $maxBytes = $this->config->get('password-policy.max_bytes');
+        $algorithm = Config::get('password-policy.hash_algorithm');
+        $maxBytes = Config::get('password-policy.max_bytes');
 
         if ($algorithm !== null) {
             if (! is_string($algorithm)) {
@@ -120,10 +128,23 @@ final class PolicyFactory
         return $base->withHashAlgorithm($driver);
     }
 
+    /** @throws InvalidConfiguration */
+    private function base(): PasswordPolicy
+    {
+        $settings = Config::get('password-policy', []);
+
+        if ($this->base === null || $this->builtFrom !== $settings) {
+            $this->base = $this->build();
+            $this->builtFrom = $settings;
+        }
+
+        return $this->base;
+    }
+
     private function build(): PasswordPolicy
     {
         /** @var array<string, mixed> $settings */
-        $settings = (array) $this->config->get('password-policy', []);
+        $settings = (array) Config::get('password-policy', []);
 
         foreach (self::GROUP_KEYS as $group => $allowed) {
             $unknown = array_diff(array_keys((array) ($settings[$group] ?? [])), $allowed);
@@ -144,7 +165,7 @@ final class PolicyFactory
 
         $blocklists = [];
 
-        foreach ((array) $this->config->get('password-policy.blocklists.files', []) as $path) {
+        foreach ((array) Config::get('password-policy.blocklists.files', []) as $path) {
             $blocklists[] = new FileBlocklist(is_string($path) ? $path : throw new InvalidConfiguration(
                 'password-policy.blocklists.files must hold file paths.'
             ));
@@ -158,8 +179,8 @@ final class PolicyFactory
             $policy = $policy->withBlocklist(...$blocklists);
         }
 
-        if ($this->bool('password-policy.breach_check.enabled', false)) {
-            $onUnavailable = $this->config->get('password-policy.breach_check.on_unavailable');
+        if ($this->bool('password-policy.breach_check.enabled', true)) {
+            $onUnavailable = Config::get('password-policy.breach_check.on_unavailable');
 
             if (! in_array($onUnavailable, ['allow', 'reject'], true)) {
                 throw new InvalidConfiguration(
@@ -167,10 +188,15 @@ final class PolicyFactory
                 );
             }
 
-            $timeout = $this->config->get('password-policy.breach_check.timeout', 2);
+            $timeout = Config::get('password-policy.breach_check.timeout', 2);
 
-            if (! (is_int($timeout) || is_float($timeout)) || $timeout <= 0) {
-                throw new InvalidConfiguration('password-policy.breach_check.timeout must be a number of seconds greater than 0.');
+            if (is_string($timeout) && is_numeric($timeout)) {
+                $timeout = (float) $timeout;
+            }
+
+            // Guzzle hands cURL whole milliseconds, and 0 there means no deadline at all.
+            if (! (is_int($timeout) || is_float($timeout)) || ! is_finite((float) $timeout) || $timeout < 0.001) {
+                throw new InvalidConfiguration('password-policy.breach_check.timeout must be a number of seconds, at least 0.001.');
             }
 
             $policy = $policy->withBreachCheck(
@@ -188,7 +214,7 @@ final class PolicyFactory
     /** Read the way the core's fromArray() reads booleans. */
     private function bool(string $key, bool $default): bool
     {
-        $value = $this->config->get($key, $default);
+        $value = Config::get($key, $default);
 
         if (is_bool($value)) {
             return $value;
