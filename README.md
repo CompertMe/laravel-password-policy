@@ -1,19 +1,50 @@
+<div align="center">
+
 # Laravel Password Policy
 
-Laravel validation rule for [compertme/password-policy](https://github.com/compertme/password-policy): NIST SP 800-63B password checks with your app's config, translations and HTTP client.
+*The Laravel bridge for [compertme/password-policy](https://github.com/CompertMe/password-policy): NIST SP 800-63B password checks with your app's config, translations and HTTP client.*
+
+[![Tests](https://img.shields.io/github/actions/workflow/status/CompertMe/laravel-password-policy/tests.yml?branch=main&style=flat-square&label=tests)](https://github.com/CompertMe/laravel-password-policy/actions/workflows/tests.yml)
+[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white)](composer.json)
+[![Laravel 12 | 13](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20?style=flat-square&logo=laravel&logoColor=white)](composer.json)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
+
+[Features](#features) • [Quick start](#quick-start) • [The rule](#the-rule) • [Password history](#password-history) • [Live check](#live-check) • [Config](#config)
+
+</div>
+
+## Features
+
+- **A validation rule**, `PasswordPolicyRule`, that reports every problem at once, in English or Arabic.
+- **An install command** that asks the setup questions, then writes the config and publishes the history migration.
+- **Password history** in a database table, checked against the user's current and saved hashes.
+- **The breach check** through Laravel's HTTP client, so `Http::fake()` works in your tests.
+- **An opt-in live-check route** for feedback while the user types.
+- **A check command** that loads your config and warns about composition rules NIST asks verifiers not to use.
+- **Guidelines for AI agents** through [Laravel Boost](https://github.com/laravel/boost).
 
 ## Requirements
 
 - PHP 8.2 or later
-- Laravel 12 or 13
+- Laravel 12, or Laravel 13 with PHP 8.3 or later
 
-## Install
+## Quick start
 
 ```bash
 composer require compertme/laravel-password-policy
+php artisan password-policy:install
+php artisan migrate
 ```
 
-Publish the config, and the translations if you want to change the messages:
+Then use the rule wherever a password is set:
+
+```php
+use CompertMe\LaravelPasswordPolicy\PasswordPolicyRule;
+
+'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::forUser($user)],
+```
+
+To set things up by hand instead, publish the config, and the translations if you want to change the messages:
 
 ```bash
 php artisan vendor:publish --tag=password-policy-config
@@ -22,11 +53,7 @@ php artisan vendor:publish --tag=password-policy-translations
 
 ## Install command
 
-```bash
-php artisan password-policy:install
-```
-
-It asks the setup questions, every one a choice, then writes `config/password-policy.php` and, if you use the history table, publishes its migration. Nothing is written until the last answer, so stopping it halfway changes nothing.
+`php artisan password-policy:install` asks the setup questions, every one a choice. Then it writes `config/password-policy.php` and, if you use the history table, publishes its migration. Nothing is written until the last answer, so stopping halfway changes nothing.
 
 | Question | Asked when | Preselected |
 | --- | --- | --- |
@@ -41,26 +68,10 @@ It asks the setup questions, every one a choice, then writes `config/password-po
 | Live-check requests a minute per IP address: 15, 30, 60 | the live check is on | 30 |
 | Refuse passwords built from your app's name and domain? | `app.name` or `app.url` is set | yes |
 
-Then it runs `password-policy:check` and exits with its code. With `--no-interaction` every question takes its preselected answer; it stops, writing nothing, when the config is already published or the hashing driver is a custom one.
+Then it runs `password-policy:check` and exits with its code. With `--no-interaction`, every question takes its preselected answer. It stops without writing anything when the config is already published or the hashing driver is a custom one.
 
-It doesn't ask about blocklist files: with the breach check off, add one in the config, or the check fails.
-
-## Config
-
-`config/password-policy.php` holds the core's settings under the core's names (`min_length`, `max_length`, `history`, `context_words` and the rest), plus two groups:
-
-- `blocklists`: `files`, a list of blocklist file paths, and `patterns`, the pattern blocklist (on by default).
-- `breach_check`: `enabled` (on in the published config), `on_unavailable` (`'allow'` in the published config, or `'reject'`; required while the check is on) and `timeout` in seconds. The check uses Laravel's HTTP client, so `Http::fake()` works in your tests.
-
-The policy needs a blocklist file or the breach check: the pattern blocklist alone isn't enough. With the breach check off and no blocklist file, every check throws `InvalidConfiguration`.
-
-### Minimum length
-
-Keep `min_length` at 15. Lower it to 8 only when every login with the password needs a second factor that the user can't turn off.
-
-### Hash algorithm
-
-The byte limit follows Laravel's `hashing.driver` (`bcrypt`, `argon` or `argon2id`). With a custom driver, set `hash_algorithm` or `max_bytes`.
+> [!NOTE]
+> It doesn't ask about blocklist files. With the breach check off, add one in the config, or the check fails.
 
 ## The rule
 
@@ -75,7 +86,7 @@ PasswordPolicyRule::for([$request->name, $request->email], []);
 // Words from the user model (implement HasPasswordPolicyWords), and hashes.
 PasswordPolicyRule::forUser($user, [$user->getAuthPassword()]);
 
-// Words and the saved hashes, for a user model. Needs the migration from Password history.
+// Words and the saved hashes, for a user model. Needs the history table.
 PasswordPolicyRule::forUser($user);
 
 // No user data, said explicitly.
@@ -96,9 +107,7 @@ class User extends Authenticatable implements HasPasswordPolicyWords
 }
 ```
 
-Every problem gets its own message, all at once.
-
-## Starter kits
+### Starter kits
 
 If your app is built on a Laravel starter kit, replace Laravel's default password rule (`Password::defaults()`) with `PasswordPolicyRule` wherever a password is set: registration, password reset and password update.
 
@@ -107,13 +116,13 @@ If your app is built on a Laravel starter kit, replace Laravel's default passwor
 'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::for([$input['name'], $input['email']], [])],
 
 // Password reset and password update: the user's words and hashes.
-// Without the history table (see Password history), pass [$user->getAuthPassword()] as the hashes.
+// Without the history table, pass [$user->getAuthPassword()] as the hashes.
 'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::forUser($user)],
 ```
 
 ## Password history
 
-Publish the migration and run it:
+Publish the migration and run it (the install command publishes it for you):
 
 ```bash
 php artisan vendor:publish --tag=password-policy-migrations
@@ -133,20 +142,10 @@ class User extends Authenticatable implements HasPasswordPolicyWords
 }
 ```
 
-The package saves nothing on its own. Wherever a password changes, call `rememberPassword()` before the new password is stored, inside one `DB::transaction()` with the change. It saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user.
+> [!IMPORTANT]
+> The package saves nothing on its own. Wherever a password changes, call `rememberPassword()` before the new password is stored, inside one `DB::transaction()` with the change. It saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user.
 
-Right after install the table is empty, so only each user's current password is known; earlier passwords are caught once users change them.
-
-Fortify's `UpdateUserPassword` action (`app/Actions/Fortify/UpdateUserPassword.php`):
-
-```php
-DB::transaction(function () use ($user, $input) {
-    $user->rememberPassword();
-    $user->forceFill(['password' => Hash::make($input['password'])])->save();
-});
-```
-
-Fortify's `ResetUserPassword` action (`app/Actions/Fortify/ResetUserPassword.php`), in `reset()`:
+Fortify's `UpdateUserPassword` and `ResetUserPassword` actions (`app/Actions/Fortify/`), in `update()` and `reset()`:
 
 ```php
 DB::transaction(function () use ($user, $input) {
@@ -164,15 +163,18 @@ DB::transaction(function () use ($request) {
 });
 ```
 
+Right after install the table is empty, so only each user's current password is known. Earlier passwords are caught once users change them.
+
 `PasswordPolicyRule::forUser($user)` reads the current hash and the saved ones. Without the trait, use `app(PasswordHistory::class)->remember($user)` and `hashesFor($user)`.
 
 With a hashing driver other than `bcrypt`, `argon` and `argon2id`, the history check uses Laravel's `Hash::check()`; a hash the hasher refuses counts as no match.
 
 ## Live check
 
-A route for feedback while the user types. It runs the quick rules only: length, blocklists, the user's words. It skips history and the breach check.
+A route for feedback while the user types. It runs the quick rules only: length, blocklists and the user's words. It skips history and the breach check.
 
-Passing the live check is not final. The full check runs when the form is submitted, with `PasswordPolicyRule`.
+> [!WARNING]
+> Passing the live check is not final. The full check runs when the form is submitted, with `PasswordPolicyRule`.
 
 Turn it on in `config/password-policy.php`, and change the limit of requests a minute per IP address there too:
 
@@ -195,7 +197,10 @@ For a logged-in user, the words from `passwordPolicyWords()` are added. The answ
 {"passed": false, "violations": [{"code": "too_short", "params": {"min": 15}, "message": "The password must be at least 15 characters long. Spaces at the start or end don't count."}]}
 ```
 
-A request over the limit gets `429`. With `live_check.enabled` false, the route doesn't exist. If you cache routes, run `php artisan route:cache` again after turning it on or off.
+A request over the limit gets `429`. With `live_check.enabled` false, the route doesn't exist.
+
+> [!TIP]
+> If you cache routes, run `php artisan route:cache` again after turning the live check on or off.
 
 ## Check command
 
@@ -207,14 +212,24 @@ It builds the policy from your config, loads every blocklist, and prints the pol
 
 It exits with `1` when the config can't build a policy, and `0` otherwise.
 
-## AI agents
+## Config
 
-The package ships guidelines for [Laravel Boost](https://github.com/laravel/boost) in `resources/boost/guidelines/core.blade.php`: ten rules for AI agents working in your app, such as saving the old hash on every password change and never asking for composition rules. Boost adds them to your agent files when you run `php artisan boost:install` or `boost:update`. Without Boost, `password-policy:install` says how to install it.
+`config/password-policy.php` holds the core's settings under the core's names (`min_length`, `max_length`, `history`, `context_words` and the rest), plus two groups:
+
+- `blocklists`: `files`, a list of blocklist file paths, and `patterns`, the pattern blocklist (on by default).
+- `breach_check`: `enabled` (on in the published config), `on_unavailable` (`'allow'` in the published config, or `'reject'`; required while the check is on) and `timeout` in seconds.
+
+> [!IMPORTANT]
+> The policy needs a blocklist file or the breach check: the pattern blocklist alone isn't enough. With the breach check off and no blocklist file, every check throws `InvalidConfiguration`.
+
+**Minimum length.** Keep `min_length` at 15. Lower it to 8 only when every login with the password needs a second factor that the user can't turn off.
+
+**Hash algorithm.** The byte limit follows Laravel's `hashing.driver` (`bcrypt`, `argon` or `argon2id`). With a custom driver, set `hash_algorithm` or `max_bytes`.
 
 ## Messages
 
 English and Arabic are included. A locale such as `ar_EG` uses the `ar` sentences; a language with no sentences falls back to your fallback locale, then English. To change a sentence, edit the published file in `lang/vendor/password-policy`.
 
-## Licence
+## AI agents
 
-MIT. See [LICENSE](LICENSE).
+The package ships guidelines for [Laravel Boost](https://github.com/laravel/boost) in `resources/boost/guidelines/core.blade.php`: ten rules for AI agents working in your app, such as saving the old hash on every password change and never asking for composition rules. Boost adds them to your agent files when you run `php artisan boost:install` or `boost:update`. Without Boost, `password-policy:install` says how to install it.
