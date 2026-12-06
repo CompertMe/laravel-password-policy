@@ -233,3 +233,14 @@ English and Arabic are included. A locale such as `ar_EG` uses the `ar` sentence
 ## AI agents
 
 The package ships guidelines for [Laravel Boost](https://github.com/laravel/boost) in `resources/boost/guidelines/core.blade.php`: ten rules for AI agents working in your app, such as saving the old hash on every password change and never asking for composition rules. Boost adds them to your agent files when you run `php artisan boost:install` or `boost:update`. Without Boost, `password-policy:install` says how to install it.
+
+## Built by CompertMe
+
+<a href="https://compertme.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/compertme-logo-dark.svg">
+    <img alt="CompertMe" src=".github/assets/compertme-logo-light.svg" width="220">
+  </picture>
+</a>
+
+Built and maintained by [CompertMe](https://compertme.com).
