@@ -21,6 +21,9 @@ abstract class TestCase extends Orchestra
         }
 
         $app['config']->set('hashing.bcrypt.rounds', 4);
+
+        // The live check runs on the web middleware group, which encrypts cookies.
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
     }
 
     protected function defineDatabaseMigrations(): void

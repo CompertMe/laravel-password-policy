@@ -56,4 +56,13 @@ return [
         'timeout' => 2,
     ],
 
+    'live_check' => [
+        // POST /password-policy/check: the quick check while the user types.
+        // Passing it is not final; the rule runs the full check on submit.
+        'enabled' => false,
+
+        // Requests a minute per IP address.
+        'per_minute' => 30,
+    ],
+
 ];

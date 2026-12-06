@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace CompertMe\LaravelPasswordPolicy;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class PasswordPolicyServiceProvider extends ServiceProvider
@@ -20,7 +24,20 @@ final class PasswordPolicyServiceProvider extends ServiceProvider
     {
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'password-policy');
 
+        $factory = $this->app->make(PolicyFactory::class);
+
+        RateLimiter::for('password-policy', fn (Request $request) => Limit::perMinute($factory->liveCheckPerMinute())
+            ->by((string) $request->ip()));
+
+        if ($factory->liveCheckEnabled()) {
+            // Keeps "" a string on this route: an empty password or word is checked, and only a null is refused.
+            ConvertEmptyStringsToNull::skipWhen(fn (Request $request) => $request->is('password-policy/check'));
+            $this->loadRoutesFrom(__DIR__.'/../routes/live-check.php');
+        }
+
         if ($this->app->runningInConsole()) {
+            $this->commands([CheckCommand::class]);
+
             $this->publishes([
                 __DIR__.'/../config/password-policy.php' => config_path('password-policy.php'),
             ], 'password-policy-config');

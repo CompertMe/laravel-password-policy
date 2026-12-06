@@ -7,13 +7,10 @@ namespace CompertMe\LaravelPasswordPolicy;
 use Closure;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
 use CompertMe\PasswordPolicy\UserContext;
-use CompertMe\PasswordPolicy\Violation;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Lang;
 use SensitiveParameter;
 
 /**
@@ -90,38 +87,13 @@ final class PasswordPolicyRule implements ValidationRule
         $result = $policy->check($value, new UserContext($words, $hashes ?? []));
 
         foreach ($result->violations() as $violation) {
-            $fail(self::message($violation));
+            $fail(ViolationMessage::for($violation));
         }
     }
 
     private function historyIsOn(): bool
     {
         return filter_var(Config::get('password-policy.history', true), FILTER_VALIDATE_BOOL);
-    }
-
-    /** The sentence for a violation: app locale, its language, the fallback locale, then English. */
-    private static function message(Violation $violation): string
-    {
-        $locale = App::getLocale();
-        $locales = array_values(array_unique([
-            $locale,
-            explode('_', str_replace('-', '_', $locale))[0],
-            Config::string('app.fallback_locale', 'en'),
-            'en',
-        ]));
-
-        /** @var array<string, string> $params */
-        $params = array_map(strval(...), $violation->params);
-
-        foreach (["password-policy::messages.{$violation->code}", 'password-policy::messages.*'] as $key) {
-            foreach ($locales as $candidate) {
-                if (Lang::hasForLocale($key, $candidate)) {
-                    return (string) Lang::get($key, $params, $candidate, false);
-                }
-            }
-        }
-
-        return $violation->code;
     }
 
     /**

@@ -11,6 +11,7 @@
 */
 
 use CompertMe\LaravelPasswordPolicy\PasswordPolicyRule;
+use CompertMe\LaravelPasswordPolicy\PasswordPolicyServiceProvider;
 use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\HistoryUser;
 use CompertMe\LaravelPasswordPolicy\Tests\TestCase;
 use Illuminate\Http\Client\Factory;
@@ -82,4 +83,13 @@ function changePassword(HistoryUser $user, string $password): void
 function savedHashes(HistoryUser $user): array
 {
     return DB::table('password_history')->where('user_id', $user->getKey())->orderBy('id')->pluck('hash')->all();
+}
+
+/** Turns the live check on with these settings, as if they were in the config at boot. */
+function enableLiveCheck(array $settings = []): void
+{
+    config(['password-policy.live_check' => [...['enabled' => true, 'per_minute' => 30], ...$settings]]);
+
+    (new PasswordPolicyServiceProvider(app()))->boot();
+    app('router')->getRoutes()->refreshNameLookups();
 }

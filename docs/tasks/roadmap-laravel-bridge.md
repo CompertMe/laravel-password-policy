@@ -25,6 +25,7 @@ Build order on the branch: S1, S2, S3, S4 (Q8).
 | --- | --- | --- | --- | --- |
 | [T001](T001-foundation/task.md) | Foundation: package, config, validation rule, translations | Done | — | — |
 | [T002](T002-history/task.md) | History table and hash verifier | Done | T001 | — |
+| [T003](T003-live-check-command/task.md) | Live check and check command | Done | T001 | — |
 
 ## Tasks
 
@@ -46,7 +47,7 @@ Decide when planning:
 - The table's name and columns, user keys that aren't integers, and the migration as a publishable file (P002-R15 publishes it).
 - What happens when saving a row fails, whether the save and the password change share a transaction, and when two password changes for one user arrive at the same moment.
 
-### S3 Live check and check command · depends on S1
+### S3 → T003 Live check and check command · depends on S1
 
 The opt-in, rate-limited live-check route that answers with codes, params and translated messages, and `password-policy:check`, which prints diagnostics, loads the blocklists and warns about composition rules (or says they are checked only in production), with the README step on the live check. (P002-R2–R9)
 

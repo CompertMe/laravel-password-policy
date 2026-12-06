@@ -63,6 +63,24 @@ final class PolicyFactory
     }
 
     /** @throws InvalidConfiguration */
+    public function liveCheckEnabled(): bool
+    {
+        return $this->bool('password-policy.live_check.enabled', false);
+    }
+
+    /** @throws InvalidConfiguration */
+    public function liveCheckPerMinute(): int
+    {
+        $perMinute = $this->config->get('password-policy.live_check.per_minute', 30);
+
+        if (! is_int($perMinute) || $perMinute < 1) {
+            throw new InvalidConfiguration('password-policy.live_check.per_minute must be a whole number of requests, at least 1.');
+        }
+
+        return $perMinute;
+    }
+
+    /** @throws InvalidConfiguration */
     private function withByteLimit(PasswordPolicy $base, string $driver, bool $known): PasswordPolicy
     {
         $algorithm = $this->config->get('password-policy.hash_algorithm');
@@ -101,7 +119,7 @@ final class PolicyFactory
         $settings = (array) $this->config->get('password-policy', []);
 
         $policy = PasswordPolicy::fromArray(array_diff_key($settings, array_flip([
-            'hash_algorithm', 'blocklists', 'breach_check',
+            'hash_algorithm', 'blocklists', 'breach_check', 'live_check',
         ])));
 
         $blocklists = [];

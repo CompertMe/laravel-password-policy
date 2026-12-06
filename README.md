@@ -143,6 +143,45 @@ DB::transaction(function () use ($request) {
 
 With a hashing driver other than `bcrypt`, `argon` and `argon2id`, the history check uses Laravel's `Hash::check()`; a hash the hasher refuses counts as no match.
 
+## Live check
+
+A route for feedback while the user types. It runs the quick rules only: length, blocklists, the user's words. It skips history and the breach check.
+
+Passing the live check is not final. The full check runs when the form is submitted, with `PasswordPolicyRule`.
+
+Turn it on in `config/password-policy.php`, and change the limit of requests a minute per IP address there too:
+
+```php
+'live_check' => [
+    'enabled' => true,
+    'per_minute' => 30,
+],
+```
+
+The route is `POST /password-policy/check` (named `password-policy.check`), on the `web` middleware group, so send the CSRF token as your forms do. Guests can call it. Send `password`, and the user's words in `words`:
+
+```json
+{"password": "mona", "words": ["Mona Hassan", "mona@example.com"]}
+```
+
+For a logged-in user, the words from `passwordPolicyWords()` are added. The answer:
+
+```json
+{"passed": false, "violations": [{"code": "too_short", "params": {"min": 15}, "message": "The password must be at least 15 characters long. Spaces at the start or end don't count."}]}
+```
+
+A request over the limit gets `429`. With `live_check.enabled` false, the route doesn't exist. If you cache routes, run `php artisan route:cache` again after turning it on or off.
+
+## Check command
+
+```bash
+php artisan password-policy:check
+```
+
+It builds the policy from your config, loads every blocklist, and prints the policy's diagnostics, such as the byte limit of bcrypt. It also warns when Laravel's default password rule (`Password::defaults()`) asks for composition rules, which NIST SP 800-63B asks verifiers not to. Where that rule is empty, as the starter kits' is outside production, it says so: run the command in production too.
+
+It exits with `1` when the config can't build a policy, and `0` otherwise.
+
 ## Messages
 
 English and Arabic are included. A locale such as `ar_EG` uses the `ar` sentences; a language with no sentences falls back to your fallback locale, then English. To change a sentence, edit the published file in `lang/vendor/password-policy`.
