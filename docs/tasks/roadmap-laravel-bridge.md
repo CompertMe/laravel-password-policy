@@ -27,7 +27,7 @@ Build order on the branch: S1, S2, S3, S4 (Q8).
 | [T002](T002-history/task.md) | History table and hash verifier | Done | T001 | — |
 | [T003](T003-live-check-command/task.md) | Live check and check command | Done | T001 | — |
 | [T004](T004-install-command-guidelines/task.md) | Install command and AI-agent guidelines | Done | T002, T003 | — |
-| [T005](T005-extending-skill/task.md) | Custom rules hook and extending skill | Draft | T004 | — |
+| [T005](T005-extending-skill/task.md) | Custom rules hook and extending skill | Blocked (on hold) | T004 | — |
 
 ## Tasks
 

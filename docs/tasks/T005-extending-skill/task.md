@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | ID | T005 |
-| Status | Draft |
+| Status | Blocked |
 | Created | 2026-12-06 |
 | Feature | [Laravel bridge](../roadmap-laravel-bridge.md) |
 | Branch | feature/laravel-bridge |
@@ -33,3 +33,4 @@ Moved from T004: the skill of P002-R25 can't be followed without a public hook f
 | Date | Status | Note |
 | --- | --- | --- |
 | 2026-12-06 | Draft | New: moved from T004 by T004-Q6. Waits on a PRD decision for the hook. |
+| 2026-12-06 | Blocked | On hold: CompertMe dropped the skill and the hook PRD for now ("هنلغي فكرة الـ skill ديت دلوقتي"). P002-R25 stays in force and unbuilt until this task is picked up again. |
