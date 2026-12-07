@@ -82,7 +82,10 @@ function changePassword(HistoryUser $user, string $password): void
  */
 function savedHashes(HistoryUser $user): array
 {
-    return DB::table('password_history')->where('user_id', $user->getKey())->orderBy('id')->pluck('hash')->all();
+    return DB::table('password_history')
+        ->where('user_type', $user->getTable())
+        ->where('user_id', $user->getKey())
+        ->orderBy('id')->pluck('hash')->all();
 }
 
 /** Turns the live check on with these settings, as if they were in the config at boot. */

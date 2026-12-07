@@ -6,7 +6,7 @@
 | Status | Accepted |
 | Area | The validation rule, config, screening, messages and the history table |
 | Created | 2026-12-05 |
-| Related | Core package `compertme/password-policy` 1.0.1: its P001 (core P001-Q3: Laravel support in a separate package), TDR-001 and TDR-009. Retires the core P001 item "Needs TDR: pre-hashing before bcrypt, in the Laravel bridge" (P001-Q15). Amended by P003 (R4, R5) |
+| Related | Core package `compertme/password-policy` 1.0.1: its P001 (core P001-Q3: Laravel support in a separate package), TDR-001 and TDR-009. Retires the core P001 item "Needs TDR: pre-hashing before bcrypt, in the Laravel bridge" (P001-Q15). Amended by P003 (R4, R5). Amended by P004 (R20) |
 | Approved by | CompertMe, 2026-12-06, for the correction naming P002 as written (earlier approvals: CompertMe, 2026-12-06 and 2026-12-05) |
 
 ## Context

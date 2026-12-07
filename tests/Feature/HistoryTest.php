@@ -4,8 +4,10 @@ use CompertMe\LaravelPasswordPolicy\HasPasswordPolicyWords;
 use CompertMe\LaravelPasswordPolicy\PasswordHistory;
 use CompertMe\LaravelPasswordPolicy\PasswordPolicyRule;
 use CompertMe\LaravelPasswordPolicy\PasswordPolicyServiceProvider;
+use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\AdminUser;
 use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\HistoryUser;
 use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\SoftDeletingHistoryUser;
+use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\SubclassUser;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -77,13 +79,99 @@ it('keeps no rows with a history limit of 1 (T002-AC5)', function () {
     expect(savedHashes($user))->toBe([]);
 });
 
-it('removes the rows when the user is deleted for good (T002-AC6)', function () {
+it('keeps the rows of two user models on different tables with the same key apart (P005-R1)', function () {
+    Schema::dropIfExists('admins');
+    Schema::create('admins', function (Blueprint $table) {
+        $table->id();
+        $table->string('name');
+        $table->string('email');
+        $table->string('password');
+        $table->timestamps();
+    });
+    try {
+        $user = historyUser('first-password-aa');
+        $admin = historyUser('admin-password-aa', AdminUser::class);
+        $userOld = $user->getAuthPassword();
+        $adminOld = $admin->getAuthPassword();
+
+        changePassword($user, 'second-password-bb');
+        changePassword($admin, 'admin-password-bb');
+
+        expect($admin->getKey())->toBe($user->getKey())
+            ->and(savedHashes($user))->toBe([$userOld])
+            ->and(savedHashes($admin))->toBe([$adminOld]);
+
+        expect(messagesFor('first-password-aa', PasswordPolicyRule::forUser($user)))->toBe([sentence('recently_used')])
+            ->and(messagesFor('first-password-aa', PasswordPolicyRule::forUser($admin)))->toBe([])
+            ->and(messagesFor('admin-password-aa', PasswordPolicyRule::forUser($admin)))->toBe([sentence('recently_used')]);
+
+        // Trimming one table's rows leaves the other's.
+        config(['password-policy.history_limit' => 1]);
+        changePassword($admin, 'admin-password-cc');
+
+        expect(savedHashes($user))->toBe([$userOld])
+            ->and(savedHashes($admin))->toBe([]);
+
+        config(['password-policy.history_limit' => 5]);
+        changePassword($admin, 'admin-password-dd');
+        $admin->delete();
+
+        expect(savedHashes($user))->toBe([$userOld])
+            ->and(savedHashes($admin))->toBe([]);
+    } finally {
+        // Leaves the database as the test found it, for the MySQL job.
+        Schema::dropIfExists('admins');
+    }
+});
+
+it('gives a subclass on the same table the parent\'s rows (P005-R1)', function () {
     $user = historyUser('first-password-aa');
     changePassword($user, 'second-password-bb');
+    $subclass = SubclassUser::find($user->getKey());
+
+    expect(messagesFor('first-password-aa', PasswordPolicyRule::forUser($subclass)))
+        ->toBe([sentence('recently_used')]);
+
+    $subclass->delete();
+
+    expect(savedHashes($user))->toBe([]);
+});
+
+it('deletes the rows of the key the user was deleted by, not one changed in memory', function () {
+    $user = historyUser('first-password-aa');
+    $other = historyUser('other-password-aa');
+    changePassword($user, 'second-password-bb');
+    changePassword($other, 'other-password-bb');
+    $kept = savedHashes($other);
+
+    $user->id = $other->getKey();
+    $user->delete();
+
+    expect(savedHashes($other))->toBe($kept)
+        ->and(DB::table('password_history')->count())->toBe(1);
+});
+
+it('deletes a user when the app has no history table', function () {
+    config(['password-policy.history' => false]);
+    $user = historyUser('first-password-aa');
+    Schema::drop('password_history');
 
     $user->delete();
 
-    expect(DB::table('password_history')->count())->toBe(0);
+    expect(HistoryUser::find($user->getKey()))->toBeNull();
+});
+
+it('removes the rows when the user is deleted for good, and only that user\'s (T002-AC6)', function () {
+    $user = historyUser('first-password-aa');
+    $other = historyUser('other-password-aa');
+    changePassword($user, 'second-password-bb');
+    changePassword($other, 'other-password-bb');
+    $kept = savedHashes($other);
+
+    $user->delete();
+
+    expect(savedHashes($user))->toBe([])
+        ->and(savedHashes($other))->toBe($kept)->toHaveCount(1);
 });
 
 it('keeps the rows on a soft delete, and a force delete removes them (T002-AC6)', function () {
@@ -226,15 +314,9 @@ it('publishes the migration, which creates the table (T002-AC14)', function () {
         Schema::drop('password_history');
         $this->artisan('migrate', ['--path' => $published[0], '--realpath' => true])->assertSuccessful();
 
-        expect(array_column(Schema::getColumns('password_history'), 'name'))->toBe(['id', 'user_id', 'hash', 'created_at'])
-            ->and(Schema::getForeignKeys('password_history'))->toHaveCount(1)
-            ->and(Schema::getForeignKeys('password_history')[0])->toMatchArray([
-                'columns' => ['user_id'],
-                'foreign_table' => 'users',
-                'foreign_columns' => ['id'],
-                'on_delete' => 'cascade',
-            ])
-            ->and(array_column(Schema::getIndexes('password_history'), 'columns'))->toContain(['user_id', 'id']);
+        expect(array_column(Schema::getColumns('password_history'), 'name'))->toBe(['id', 'user_type', 'user_id', 'hash', 'created_at'])
+            ->and(Schema::getForeignKeys('password_history'))->toBe([])
+            ->and(array_column(Schema::getIndexes('password_history'), 'columns'))->toContain(['user_type', 'user_id', 'id']);
     } finally {
         // Leaves the database as the test found it, for the MySQL job.
         $this->artisan('migrate:rollback', ['--path' => $published[0], '--realpath' => true]);

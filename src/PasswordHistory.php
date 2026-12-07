@@ -6,6 +6,7 @@ namespace CompertMe\LaravelPasswordPolicy;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use LogicException;
 
 /**
@@ -51,13 +52,18 @@ final class PasswordHistory
             }
 
             // Locking reads see rows other transactions committed, whatever this one read before.
-            $rows = fn () => $db->table(self::TABLE)->where('user_id', $user->getKey())->lockForUpdate();
+            $rows = fn () => $this->rows($user)->lockForUpdate();
 
             if ($rows()->orderByDesc('id')->value('hash') === $hash) {
                 return;
             }
 
-            $rows()->insert(['user_id' => $user->getKey(), 'hash' => $hash, 'created_at' => now()]);
+            $rows()->insert([
+                'user_type' => $user->getTable(),
+                'user_id' => $user->getKey(),
+                'hash' => $hash,
+                'created_at' => now(),
+            ]);
 
             $stale = $rows()->orderByDesc('id')->offset($keep)->limit(PHP_INT_MAX)->pluck('id');
 
@@ -79,9 +85,8 @@ final class PasswordHistory
         $stored = $user->newQueryWithoutScopes()->useWritePdo()->whereKey($user->getKey())->first();
         $current = (string) ($stored instanceof Authenticatable ? $stored : $user)->getAuthPassword();
 
-        $saved = $user->getConnection()->table(self::TABLE)
+        $saved = $this->rows($user)
             ->useWritePdo()
-            ->where('user_id', $user->getKey())
             ->orderByDesc('id')
             ->pluck('hash')
             ->all();
@@ -90,5 +95,25 @@ final class PasswordHistory
             ...(trim($current) === '' ? [] : [$current]),
             ...array_values(array_filter($saved, is_string(...))),
         ];
+    }
+
+    /** Deletes the user's saved hashes. HasPasswordHistory calls it when the user is deleted for good. */
+    public function forget(Model $user): void
+    {
+        // An app with history off, or not migrated yet, has no table, and deleting a user must still work.
+        if (! $user->getConnection()->getSchemaBuilder()->hasTable(self::TABLE)) {
+            return;
+        }
+
+        // The key Laravel deleted the row by: a key changed in memory and not saved isn't it.
+        $this->rows($user, $user->getOriginal($user->getKeyName(), $user->getKey()))->delete();
+    }
+
+    /** The user's rows: its table and key, so a subclass on the same table shares them (P005-R1). */
+    private function rows(Model $user, mixed $key = null): Builder
+    {
+        return $user->getConnection()->table(self::TABLE)
+            ->where('user_type', $user->getTable())
+            ->where('user_id', $key ?? $user->getKey());
     }
 }

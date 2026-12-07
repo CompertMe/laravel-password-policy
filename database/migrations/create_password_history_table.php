@@ -12,12 +12,14 @@ return new class extends Migration
     {
         Schema::create('password_history', function (Blueprint $table) {
             $table->id();
-            // With UUID or ULID user keys, use foreignUuid() or foreignUlid().
-            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            // The user model's table and key: models on two tables keep separate rows, a subclass shares them.
+            $table->string('user_type');
+            // With UUID or ULID user keys, make this uuid('user_id') or ulid('user_id').
+            $table->unsignedBigInteger('user_id');
             $table->string('hash');
             $table->timestamp('created_at');
 
-            $table->index(['user_id', 'id']);
+            $table->index(['user_type', 'user_id', 'id']);
         });
     }
 

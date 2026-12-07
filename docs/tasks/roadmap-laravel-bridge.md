@@ -4,10 +4,10 @@
 | --- | --- |
 | Status | Accepted |
 | Created | 2026-12-05 |
-| Updated | 2026-12-06: rebuilt from P001 (validation and history) and P002 (developer tools) |
+| Updated | 2026-12-06: rebuilt from P001 (validation and history) and P002 (developer tools); 2026-12-07: T006 (v1.0.3 fixes, recorded after the work) and T007 (history per user model, P004) added, then amended by P005 and TDR-002 (history per user table) |
 | Sources | P001 (R1–R15, R17, R19–R21, R30–R38); P002 (R1–R25); core `compertme/password-policy` 1.0.1: TDR-001, TDR-003, TDR-009 |
 | Branch | feature/laravel-bridge |
-| Pull request | To be opened by the user: the repository has no remote yet (Q5) |
+| Pull request | None: `main` is fast-forwarded to this branch and both are pushed to CompertMe/laravel-password-policy (CompertMe, 2026-12-07) |
 
 The task files are the spec; where a task file and its sketch differ, the task file wins.
 
@@ -28,6 +28,8 @@ Build order on the branch: S1, S2, S3, S4 (Q8).
 | [T003](T003-live-check-command/task.md) | Live check and check command | Done | T001 | — |
 | [T004](T004-install-command-guidelines/task.md) | Install command and AI-agent guidelines | Done | T002, T003 | — |
 | [T005](T005-extending-skill/task.md) | Custom rules hook and extending skill | Blocked (on hold) | T004 | — |
+| [T006](T006-debate-fixes-1-0-3/task.md) | Fixes from the package debate (v1.0.3) | Done | T001–T004 | — |
+| [T007](T007-history-per-user-model/task.md) | History rows per user model (v1.1.0) | Approved | T006 | — |
 
 ## Tasks
 

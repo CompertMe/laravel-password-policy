@@ -61,7 +61,7 @@ php artisan password-policy:install
 
 Skip this step if you turned password history off.
 
-The published migration adds a `password_history` table whose `user_id` is a `foreignId` on `users`. If your users have UUID or ULID keys, change `foreignId` to `foreignUuid` or `foreignUlid` first; if your users table has another name, change `constrained('users')`. Then:
+The published migration adds a `password_history` table that names each user by the model's table (`user_type`) and key (`user_id`), so user models on two tables keep separate history, and a subclass on the same table shares it. If your users have UUID or ULID keys, change `unsignedBigInteger('user_id')` to `uuid('user_id')` or `ulid('user_id')` first. Then:
 
 ```bash
 php artisan migrate
@@ -142,6 +142,8 @@ $user->getConnection()->transaction(function () use ($user, $request) {
 The transaction runs on the user model's connection, where the history table is written. If a model event cancels the save, the exception rolls back the saved hash too.
 
 Both examples store the password as typed, because the starter kits' `User` model casts `password` to `hashed`. Without that cast, store `Hash::make($password)` instead.
+
+Delete users through the model (`$user->delete()`): the trait removes their saved hashes then. A query delete such as `User::where(...)->delete()`, and `deleteQuietly()`, fire no model event and leave them.
 
 ### 6. Check the setup
 
@@ -229,7 +231,7 @@ A config published this way has `hashed_form` set to `unknown`, which tries both
 
 ### Password history
 
-`rememberPassword()` saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user. With `history` off, it saves nothing. Deleting a user removes their rows; a soft delete keeps them.
+`rememberPassword()` saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user. With `history` off, it saves nothing. Deleting a user through the model (`$user->delete()`) removes their rows; a soft delete keeps them until `forceDelete()`. A query delete such as `User::where(...)->delete()` fires no model event, so it leaves the rows.
 
 Right after install the table is empty, so only each user's current password is known. Earlier passwords are caught once users change them through code that calls `rememberPassword()`.
 

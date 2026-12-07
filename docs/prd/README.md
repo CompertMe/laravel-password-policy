@@ -25,7 +25,7 @@
 | Convention | Value | Decided by |
 | --- | --- | --- |
 | Product decisions are made by | CompertMe (maintainer) | CompertMe, 2026-12-03, from the core's docs/prd/README.md |
-| Decision records are committed on | `main` directly; committed only, not pushed (no remote yet) | CompertMe, 2026-12-05 |
+| Decision records are committed on | `feature/laravel-bridge`, with the code, and pushed; `main` follows it | CompertMe, 2026-12-07 (was: `main`, committed only, no remote; CompertMe, 2026-12-05) |
 | PRD language | English | CompertMe, 2026-12-03, from the core's docs/prd/README.md |
 | Default owner of "Needs TDR" items | CompertMe | CompertMe, 2026-12-03, from the core's docs/prd/README.md |
 
@@ -33,9 +33,11 @@
 
 | ID | Title | Area | Status |
 | --- | --- | --- | --- |
-| [P001](P001-laravel-bridge--validation-and-history.md) | Laravel bridge: validation and history | The validation rule, config, screening, messages and the history table | Accepted, amended by P003 |
+| [P001](P001-laravel-bridge--validation-and-history.md) | Laravel bridge: validation and history | The validation rule, config, screening, messages and the history table | Accepted, amended by P003 and P004 |
 | [P002](P002-laravel-bridge--developer-tools.md) | Laravel bridge: developer tools | The live check, the check and install commands, and the AI-agent guidelines | Accepted, amended by P003 |
 | [P003](P003-laravel-bridge--breach-check-by-default.md) | Laravel bridge: breach check on by default | The published config's screening and the install command's breach-check defaults | Accepted |
+| [P004](P004-laravel-bridge--history-per-user-model.md) | Laravel bridge: history rows per user model | Which user a history row belongs to, and when rows are deleted | Accepted, amended by P005 |
+| [P005](P005-laravel-bridge--history-per-user-table.md) | Laravel bridge: history rows per user table | Which user a history row belongs to | Accepted |
 
 ## Glossary
 
@@ -56,3 +58,7 @@
 | 2026-12-06 | P002 added and accepted: the live check and check command (from P001), the install command with choices only, and the AI-agent guidelines and skill for Laravel Boost |
 | 2026-12-06 | P001 corrected, no change in meaning: its Decision names P002 as written instead of "not written yet"; approved again by CompertMe |
 | 2026-12-06 | P003 added and accepted: the published config turns the breach check on with `allow` as its outage choice; amends P001 (R4, R5) and P002 (R12, R21). Found while building T001 (T001-Q16) |
+| 2026-12-06 | P001-A1 and P001-A2 added (rule additions to P001) |
+| 2026-12-07 | P004 added as Proposed: history rows per user model; amends P001 (R20) and folds P001-A2 once Accepted. Decision records now go on `feature/laravel-bridge` and are pushed |
+| 2026-12-07 | P004 accepted by CompertMe; P001-R20 amended and P001-A2 folded into P004-R1 |
+| 2026-12-07 | P005 added and accepted: a history row names the user's table instead of the morph class; amends P004 (R1). Found by the Fable review of T007 |
