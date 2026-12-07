@@ -23,7 +23,7 @@ The checks come from [compertme/password-policy](https://github.com/CompertMe/pa
 - **One validation rule** for registration, password reset and password update. It reports every problem the checks find; the slow checks (history and the breach check) run only when the quick ones pass.
 - **NIST defaults**: 15 to 128 characters, no composition rules, and a refusal to run without a blocklist file or the breach check. With bcrypt, Laravel's default hasher, a password is also limited to 72 bytes: 72 ASCII letters, but only 36 Arabic letters.
 - **Breach check** with [Have I Been Pwned](https://haveibeenpwned.com/Passwords) through Laravel's HTTP client. Only the first 5 characters of the password's SHA-1 hash are sent, and `Http::fake()` works in your tests.
-- **Password history** in a database table, with a trait that saves the old hash when a password changes.
+- **Password history** in a database table, with a trait that saves the old hash when a password changes and deletes a user's hashes with the user.
 - **User and app words**: refuses a password that is the user's name or email, or your app's name or domain. Finding them inside a longer password is an opt-in setting.
 - **Everything in the core**: leet-speak-aware blocklists (`p@ssw0rd` counts as `password`), repeated and sequential passwords (`aaaa`, `1234`), and lengths counted in Unicode characters.
 - **Guided setup**: `password-policy:install` asks a few questions and writes a commented config, and `password-policy:check` loads it and prints what falls short of NIST.
@@ -231,11 +231,11 @@ A config published this way has `hashed_form` set to `unknown`, which tries both
 
 ### Password history
 
-`rememberPassword()` saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user. With `history` off, it saves nothing. Deleting a user through the model (`$user->delete()`) removes their rows; a soft delete keeps them until `forceDelete()`. A query delete such as `User::where(...)->delete()` fires no model event, so it leaves the rows.
+`rememberPassword()` saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user. With `history` off, it saves nothing. Deleting a user through the model (`$user->delete()`) removes their rows; a soft delete keeps them until `forceDelete()`. A query delete such as `User::where(...)->delete()`, and `deleteQuietly()`, fire no model event, so they leave the rows.
 
 Right after install the table is empty, so only each user's current password is known. Earlier passwords are caught once users change them through code that calls `rememberPassword()`.
 
-The trait also gives `passwordHistoryHashes()`: the current hash and the saved ones, newest first. Without the trait, use `app(PasswordHistory::class)->remember($user)` and `hashesFor($user)`.
+The trait also gives `passwordHistoryHashes()`: the current hash and the saved ones, newest first. Without the trait, use `app(PasswordHistory::class)->remember($user)` and `hashesFor($user)`, and call `forget($user)` when the user is deleted.
 
 ### Live check
 
