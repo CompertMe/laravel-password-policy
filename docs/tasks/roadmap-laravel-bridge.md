@@ -29,7 +29,7 @@ Build order on the branch: S1, S2, S3, S4 (Q8).
 | [T004](T004-install-command-guidelines/task.md) | Install command and AI-agent guidelines | Done | T002, T003 | — |
 | [T005](T005-extending-skill/task.md) | Custom rules hook and extending skill | Blocked (on hold) | T004 | — |
 | [T006](T006-debate-fixes-1-0-3/task.md) | Fixes from the package debate (v1.0.3) | Done | T001–T004 | — |
-| [T007](T007-history-per-user-model/task.md) | History rows per user model (v1.1.0) | Approved | T006 | — |
+| [T007](T007-history-per-user-model/task.md) | History rows per user model (v1.1.0) | Done | T006 | — |
 
 ## Tasks
 

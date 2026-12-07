@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | ID | T007 |
-| Status | Approved |
+| Status | Done |
 | Created | 2026-12-07 |
 | Feature | [Laravel bridge](../roadmap-laravel-bridge.md) |
 | Branch | feature/laravel-bridge |
@@ -14,7 +14,7 @@
 
 ## What
 
-The history table names the user by the model's table and key instead of a foreign key on `users`, and the `HasPasswordHistory` trait deletes a user's rows with the user. Planned as v1.1.0. (P005-R1, P004-R2)
+The history table names the user by the model's table and key instead of a foreign key on `users`, and the `HasPasswordHistory` trait deletes a user's rows with the user. Released as v1.1.0. (P005-R1, P004-R2)
 
 Groomed on 2026-12-07 after the Fable review: P005 and TDR-002 replace the morph class with the table (T007-Q2).
 
@@ -108,3 +108,4 @@ CompertMe asked Codex (`gpt-6.2-sol`) for advice before release ("Get advised by
 | 2026-12-07 | Approved | Review fixes, round 3: Nit 7 fixed (the test drops `admins`), at CompertMe's request; test only, not re-reviewed. |
 | 2026-12-07 | Approved | Codex advice (T007-Q3): F02, F06, F08 fixed; 175 tests pass, PHPStan clean, history tests pass on MySQL (31); not re-reviewed. |
 | 2026-12-07 | Approved | F03, F04, F05 kept as known limits by CompertMe (T007-Q3); release v1.1.0 approved ("Yes, release"). |
+| 2026-12-07 | Done | Commits `d82081b` and `88aafcd` (README) pushed to `main` and `feature/laravel-bridge`; CI runs 47807273100 and 47807334971 green (17 jobs); tag v1.1.0 on `88aafcd`, on Packagist. |
