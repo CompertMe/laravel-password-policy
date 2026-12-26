@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace CompertMe\LaravelPasswordPolicy;
 
 use Closure;
+use CompertMe\LaravelPasswordPolicy\Events\BreachCheckUnavailable;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
 use CompertMe\PasswordPolicy\UserContext;
+use CompertMe\PasswordPolicy\Violation;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Event;
 use SensitiveParameter;
+use Stringable;
 
 /**
  * Runs compertme/password-policy's full check on a password field.
@@ -22,7 +26,7 @@ use SensitiveParameter;
 final class PasswordPolicyRule implements ValidationRule
 {
     /**
-     * @param  list<string>  $words
+     * @param  list<mixed>  $words  as passed: anything that isn't text is skipped in validate()
      * @param  list<string>|null  $hashes  null when not passed
      */
     private function __construct(
@@ -35,7 +39,7 @@ final class PasswordPolicyRule implements ValidationRule
     /**
      * The user's words and hashes, current hash first. An empty list is allowed.
      *
-     * @param  iterable<string>  $words
+     * @param  iterable<string|Stringable>  $words
      * @param  iterable<string>|null  $hashes
      */
     public static function for(iterable $words, #[SensitiveParameter] ?iterable $hashes = null): self
@@ -69,6 +73,15 @@ final class PasswordPolicyRule implements ValidationRule
             return;
         }
 
+        // Laravel's `hashed` cast stores a value that already is a hash unchanged, so whoever
+        // knows the password behind it could sign in with that, however weak it is. Not
+        // Hash::isHashed(): it needs an info() that not every custom driver implements.
+        if (password_get_info($value)['algo'] !== null) {
+            $fail(ViolationMessage::for(new Violation('password_hash')));
+
+            return;
+        }
+
         $hashes = $this->hashes;
 
         if (! $this->withoutUserData && $hashes === null && $this->historyIsOn()) {
@@ -84,13 +97,31 @@ final class PasswordPolicyRule implements ValidationRule
 
         // Words often come straight from the request ($request->name), before their own field
         // rules ran: an array there is that field's error, not this rule's.
-        $words = array_values(array_filter($this->user?->passwordPolicyWords() ?? $this->words, is_string(...)));
+        $words = self::text($this->user?->passwordPolicyWords() ?? $this->words);
 
         $result = $policy->check($value, new UserContext($words, $hashes ?? []));
+
+        // The core sets a reason only when the breach check was unavailable.
+        if (($reason = $result->breachCheck()->reason) !== null) {
+            Event::dispatch(new BreachCheckUnavailable($reason));
+        }
 
         foreach ($result->violations() as $violation) {
             $fail(ViolationMessage::for($violation));
         }
+    }
+
+    /**
+     * The values that are text, $request->string('name') included.
+     *
+     * @internal Shared with the live check.
+     *
+     * @param  array<mixed>  $words
+     * @return list<string|Stringable>
+     */
+    public static function text(array $words): array
+    {
+        return array_values(array_filter($words, fn (mixed $word) => is_string($word) || $word instanceof Stringable));
     }
 
     private function historyIsOn(): bool
@@ -99,8 +130,10 @@ final class PasswordPolicyRule implements ValidationRule
     }
 
     /**
-     * @param  iterable<string>  $values
-     * @return list<string>
+     * @template T
+     *
+     * @param  iterable<T>  $values
+     * @return list<T>
      */
     private static function list(iterable $values): array
     {

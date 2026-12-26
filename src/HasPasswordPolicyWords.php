@@ -10,6 +10,6 @@ namespace CompertMe\LaravelPasswordPolicy;
  */
 interface HasPasswordPolicyWords
 {
-    /** @return list<string> */
+    /** @return list<string|\Stringable> */
     public function passwordPolicyWords(): array;
 }

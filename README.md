@@ -22,7 +22,7 @@ The checks come from [compertme/password-policy](https://github.com/CompertMe/pa
 
 - **One validation rule** for registration, password reset and password update. It reports every problem the checks find; the slow checks (history and the breach check) run only when the quick ones pass.
 - **NIST defaults**: 15 to 128 characters, no composition rules, and a refusal to run without a blocklist file or the breach check. With bcrypt, Laravel's default hasher, a password is also limited to 72 bytes: 72 ASCII letters, but only 36 Arabic letters.
-- **Breach check** with [Have I Been Pwned](https://haveibeenpwned.com/Passwords) through Laravel's HTTP client. Only the first 5 characters of the password's SHA-1 hash are sent, and `Http::fake()` works in your tests.
+- **Breach check** with [Have I Been Pwned](https://haveibeenpwned.com/Passwords) through Laravel's HTTP client. Only the first 5 characters of the password's SHA-1 hash are sent, and `Http::fake()` works in your tests. A Laravel event tells your app when the service gave no usable result.
 - **Password history** in a database table, with a trait that saves the old hash when a password changes and deletes a user's hashes with the user.
 - **User and app words**: refuses a password that is the user's name or email, or your app's name or domain. Finding them inside a longer password is an opt-in setting.
 - **Everything in the core**: leet-speak-aware blocklists (`p@ssw0rd` counts as `password`), repeated and sequential passwords (`aaaa`, `1234`), and lengths counted in Unicode characters.
@@ -40,6 +40,7 @@ What the user sees for the password `mona`, from a user named Mona:
 
 - PHP 8.2 or later
 - Laravel 12.6 or later, or Laravel 13 with PHP 8.3 or later
+- For password history, a database: tested on MySQL, PostgreSQL and SQLite
 
 ## Setup
 
@@ -95,14 +96,16 @@ use CompertMe\LaravelPasswordPolicy\PasswordPolicyRule;
 
 // app/Actions/Fortify/CreateNewUser.php, in create(): no user yet,
 // so the words come from the form, and [] means no hashes yet.
-'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::for([$input['name'] ?? null, $input['email'] ?? null], [])],
+'password' => ['bail', 'required', 'string', 'confirmed', PasswordPolicyRule::for([$input['name'] ?? null, $input['email'] ?? null], [])],
 
 // app/Actions/Fortify/ResetUserPassword.php, in reset():
-'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::forUser($user)],
+'password' => ['bail', 'required', 'string', 'confirmed', PasswordPolicyRule::forUser($user)],
 
 // app/Http/Requests/Settings/PasswordUpdateRequest.php, in rules(); keep current_password as it is:
-'password' => ['required', 'string', 'confirmed', PasswordPolicyRule::forUser($this->user())],
+'password' => ['bail', 'required', 'string', 'confirmed', PasswordPolicyRule::forUser($this->user())],
 ```
+
+`bail` stops at the first rule that fails, so a wrong confirmation doesn't run the history check or call the breach service. A check that does run can cost a request to that service and up to three slow hashes per remembered password (one, when `hashed_form` is `typed` or `nfc`), so rate-limit these forms.
 
 Then remove the `Password::defaults(...)` call from `AppServiceProvider::boot()`. Its uppercase, digit and symbol rules are what NIST asks you not to use, and `password-policy:check` warns about them while they're there.
 
@@ -113,13 +116,17 @@ Skip this step if you turned password history off.
 > [!IMPORTANT]
 > The package saves nothing on its own. Without this step, the history check only knows each user's current password.
 
-Call `rememberPassword()` before the new password is stored, in one transaction with the change. In `ResetUserPassword::reset()`:
+Hash the new password first, then call `rememberPassword()` and store the hash in one transaction. In `ResetUserPassword::reset()`:
 
 ```php
-$user->getConnection()->transaction(function () use ($user, $input) {
+use Illuminate\Support\Facades\Hash;
+
+$hash = Hash::make($input['password']);
+
+$user->getConnection()->transaction(function () use ($user, $hash) {
     $user->rememberPassword();
 
-    if (! $user->forceFill(['password' => $input['password']])->save()) {
+    if (! $user->forceFill(['password' => $hash])->save()) {
         throw new \RuntimeException('The password change was cancelled.');
     }
 });
@@ -129,11 +136,12 @@ In `SecurityController::update()` (`app/Http/Controllers/Settings/SecurityContro
 
 ```php
 $user = $request->user();
+$hash = Hash::make($request->password);
 
-$user->getConnection()->transaction(function () use ($user, $request) {
+$user->getConnection()->transaction(function () use ($user, $hash) {
     $user->rememberPassword();
 
-    if (! $user->update(['password' => $request->password])) {
+    if (! $user->update(['password' => $hash])) {
         throw new \RuntimeException('The password change was cancelled.');
     }
 });
@@ -141,7 +149,7 @@ $user->getConnection()->transaction(function () use ($user, $request) {
 
 The transaction runs on the user model's connection, where the history table is written. If a model event cancels the save, the exception rolls back the saved hash too.
 
-Both examples store the password as typed, because the starter kits' `User` model casts `password` to `hashed`. Without that cast, store `Hash::make($password)` instead.
+Hashing is slow on purpose. Doing it before the transaction keeps the user's row locked for less time, which matters when many users change their password at once. The starter kits' `User` model casts `password` to `hashed`, which stores a ready hash unchanged, so the same code works with and without that cast.
 
 Delete users through the model (`$user->delete()`): the trait removes their saved hashes then. A query delete such as `User::where(...)->delete()`, and `deleteQuietly()`, fire no model event and leave them.
 
@@ -229,6 +237,26 @@ A config published this way has `hashed_form` set to `unknown`, which tries both
 - **Breach check outages.** With `on_unavailable` at `allow`, a password set while Have I Been Pwned is down isn't checked against breaches. `reject` refuses it instead, and the user tries again later.
 - **Typos.** An unknown key, at the top level or inside `blocklists`, `breach_check` or `live_check`, or a wrong type, throws `InvalidConfiguration` naming the key. `password-policy:check` shows it too.
 
+### Breach check outage event
+
+When `PasswordPolicyRule` asks Have I Been Pwned and gets no usable result, it dispatches `CompertMe\LaravelPasswordPolicy\Events\BreachCheckUnavailable`, whether `on_unavailable` is `allow` or `reject`. Listen to it to log or count outages, for example in `AppServiceProvider::boot()`:
+
+```php
+use CompertMe\LaravelPasswordPolicy\Events\BreachCheckUnavailable;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+
+Event::listen(function (BreachCheckUnavailable $event) {
+    Log::warning('Breach check unavailable', ['reason' => $event->reason->value]);
+});
+```
+
+`reason` is the core's `UnavailableReason`: `transport`, `http_status` or `invalid_response`. The event holds nothing else: no password, hash or user data. The listener runs during validation, so keep it quick or queue it.
+
+### A hash as a password
+
+`PasswordPolicyRule` refuses a password that PHP recognizes as a password hash: a bcrypt hash, or anything that starts like an Argon2 one (`$argon2id$`, `$argon2i$`). Laravel's `hashed` cast would store a hash unchanged, and the password behind it, however short, would then sign in.
+
 ### Password history
 
 `rememberPassword()` saves the hash being replaced, and keeps `history_limit` minus one saved hashes per user. With `history` off, it saves nothing. Deleting a user through the model (`$user->delete()`) removes their rows; a soft delete keeps them until `forceDelete()`. A query delete such as `User::where(...)->delete()`, and `deleteQuietly()`, fire no model event, so they leave the rows.
@@ -271,7 +299,7 @@ For a logged-in user, the words from `passwordPolicyWords()` are added. The answ
 }
 ```
 
-Branch on `code`, not on `message`; the codes are listed in the core README's [Violation codes](https://github.com/CompertMe/password-policy#violation-codes). A request without a string `password`, or with `words` that aren't a list of strings, gets Laravel's `422` validation answer. A request over the limit gets `429`.
+Branch on `code`, not on `message`; the codes are listed in the core README's [Violation codes](https://github.com/CompertMe/password-policy#violation-codes). A request without a string `password`, or with `words` that aren't a list of at most 20 strings, gets Laravel's `422` validation answer. A request over the limit gets `429`.
 
 With `live_check.enabled` false, the route doesn't exist. If you cache config and routes, run `php artisan config:cache` and then `php artisan route:cache` after turning it on or off.
 

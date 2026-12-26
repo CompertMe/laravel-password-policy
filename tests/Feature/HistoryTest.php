@@ -9,6 +9,8 @@ use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\HistoryUser;
 use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\SoftDeletingHistoryUser;
 use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\SubclassUser;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -69,6 +71,77 @@ it('keeps the history limit minus one rows, trimming only on save (T002-AC5)', f
     changePassword($user, 'password-number-7');
     expect(savedHashes($user))->toBe([$newest]);
 });
+
+it('drops every saved row with a history limit of 1, the current hash included', function () {
+    $user = historyUser('first-password-aa');
+    $user->rememberPassword();
+    expect(savedHashes($user))->toHaveCount(1);
+
+    config(['password-policy.history_limit' => 1]);
+    $user->rememberPassword();
+
+    expect(savedHashes($user))->toBe([]);
+});
+
+it('keeps the hash out of the error when the row cannot be saved', function (string $algorithm, int $quoted) {
+    $argsIgnored = ini_set('zend.exception_ignore_args', '0');
+    $hash = password_hash('first-password-aa', $algorithm);
+    $user = historyUser('first-password-aa');
+    DB::table('users')->where('id', $user->getKey())->update(['password' => $hash]);
+
+    // Refuses the row and quotes it, cut short, as PostgreSQL does.
+    $quote = substr($hash, 0, $quoted);
+    DB::unprepared("CREATE TRIGGER refuse BEFORE INSERT ON password_history BEGIN SELECT RAISE(ABORT, 'Failing row contains (1, {$quote}..., null)'); END");
+
+    try {
+        $user->rememberPassword();
+        $error = null;
+    } catch (QueryException $e) {
+        $error = $e;
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $argsIgnored);
+    }
+
+    expect($error?->getMessage())->toContain('Failing row contains (1, ?')
+        ->and($error->getBindings())->toBe([])
+        ->and($error->getCode())->toBe('23000')
+        ->and($error->getPrevious())->toBeInstanceOf(PDOException::class);
+
+    // The start of the hash, anywhere: messages, error info, and the arguments kept in the traces.
+    $found = false;
+    $start = substr($hash, 0, 30);
+    for ($e = $error; $e !== null; $e = $e->getPrevious()) {
+        $parts = [$e->getMessage(), $e->errorInfo, array_column($e->getTrace(), 'args')];
+        array_walk_recursive($parts, function (mixed $part) use (&$found, $start) {
+            $found = $found || (is_string($part) && str_contains($part, $start));
+        });
+    }
+    expect($found)->toBeFalse();
+})->with([
+    'bcrypt' => [PASSWORD_BCRYPT, 60],
+    'argon2id, cut at 64 bytes' => [PASSWORD_ARGON2ID, 64],
+])->skip(fn () => DB::getDriverName() !== 'sqlite', 'The trigger is SQLite syntax');
+
+it('retries the whole change after a deadlock, with no hash in the error', function () {
+    $user = historyUser('first-password-aa');
+    DB::unprepared("CREATE TRIGGER deadlock BEFORE INSERT ON password_history BEGIN SELECT RAISE(ABORT, 'Deadlock found when trying to get lock'); END");
+    $attempts = 0;
+
+    try {
+        // As in the README: remember() runs inside the app's transaction, so Laravel
+        // wraps the error in a DeadlockException that copies its message.
+        DB::transaction(function () use ($user, &$attempts) {
+            $attempts++;
+            $user->rememberPassword();
+        }, 2);
+        $error = null;
+    } catch (DeadlockException $e) {
+        $error = $e;
+    }
+
+    expect($attempts)->toBe(2)
+        ->and($error?->getMessage())->toContain('Deadlock found')->not->toContain($user->getAuthPassword());
+})->skip(fn () => DB::getDriverName() !== 'sqlite', 'The trigger is SQLite syntax');
 
 it('keeps no rows with a history limit of 1 (T002-AC5)', function () {
     config(['password-policy.history_limit' => 1]);

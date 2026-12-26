@@ -14,8 +14,8 @@ abstract class TestCase extends Orchestra
 
     protected function defineEnvironment($app): void
     {
-        // The MySQL CI job sets DB_CONNECTION=mysql; everything else runs on SQLite in memory.
-        if (getenv('DB_CONNECTION') !== 'mysql') {
+        // The MySQL and PostgreSQL CI jobs set DB_CONNECTION; everything else runs on SQLite in memory.
+        if (! in_array(getenv('DB_CONNECTION'), ['mysql', 'pgsql'], true)) {
             $app['config']->set('database.default', 'testing');
             $app['config']->set('database.connections.testing.foreign_key_constraints', true);
         }

@@ -7,7 +7,10 @@ namespace CompertMe\LaravelPasswordPolicy;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use LogicException;
+use PDOException;
+use SensitiveParameter;
 
 /**
  * Saves the hash a password change replaces, and gives a user's hashes to
@@ -54,18 +57,13 @@ final class PasswordHistory
             // Locking reads see rows other transactions committed, whatever this one read before.
             $rows = fn () => $this->rows($user)->lockForUpdate();
 
-            if ($rows()->orderByDesc('id')->value('hash') === $hash) {
-                return;
-            }
+            // The insert comes first: a locking read before it locks a gap that users share,
+            // and on MySQL their inserts then deadlock.
+            $this->insert($user, $hash);
 
-            $rows()->insert([
-                'user_type' => $user->getTable(),
-                'user_id' => $user->getKey(),
-                'hash' => $hash,
-                'created_at' => now(),
-            ]);
-
-            $stale = $rows()->orderByDesc('id')->offset($keep)->limit(PHP_INT_MAX)->pluck('id');
+            $saved = $rows()->orderByDesc('id')->get(['id', 'hash']);
+            $alreadySaved = $keep > 0 && $saved->get(1)?->hash === $hash;
+            $stale = ($alreadySaved ? $saved->take(1) : $saved->skip($keep))->pluck('id');
 
             if ($stale->isNotEmpty()) {
                 $db->table(self::TABLE)->whereIn('id', $stale->all())->delete();
@@ -107,6 +105,45 @@ final class PasswordHistory
 
         // The key Laravel deleted the row by: a key changed in memory and not saved isn't it.
         $this->rows($user, $user->getOriginal($user->getKeyName(), $user->getKey()))->delete();
+    }
+
+    /**
+     * Inserts one row. A failure is rethrown without the hash, which Laravel puts in the message.
+     * It has to happen here, inside the transaction: Laravel copies the message of a deadlock
+     * into a new exception on the way out.
+     */
+    private function insert(Model $user, #[SensitiveParameter] string $hash): void
+    {
+        try {
+            $user->getConnection()->table(self::TABLE)->insert([
+                'user_type' => $user->getTable(),
+                'user_id' => $user->getKey(),
+                'hash' => $hash,
+                'created_at' => now(),
+            ]);
+        } catch (QueryException $e) {
+            /** @var PDOException $cause */
+            $cause = $e->getPrevious();
+
+            // The database can quote the row too, cut short: PostgreSQL's "Failing row contains".
+            $redact = fn (string $text): string => (string) preg_replace(
+                '/'.preg_quote(substr($hash, 0, 30), '/').'[^\s\'")]*/', '?', $text
+            );
+
+            // A new exception, since the trace of the original can hold the bindings. It keeps the
+            // code, which tells Laravel to retry a deadlock.
+            throw new QueryException($e->getConnectionName(), $e->getSql(), [], new class($redact($cause->getMessage()), $cause->getCode(), array_map(fn (mixed $part) => is_string($part) ? $redact($part) : $part, $cause->errorInfo ?? [])) extends PDOException
+            {
+                /** @param array<mixed> $errorInfo */
+                public function __construct(string $message, int|string $code, array $errorInfo)
+                {
+                    parent::__construct($message);
+
+                    $this->code = $code;
+                    $this->errorInfo = $errorInfo;
+                }
+            });
+        }
     }
 
     /** The user's rows: its table and key, so a subclass on the same table shares them (P005-R1). */

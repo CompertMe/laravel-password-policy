@@ -18,16 +18,25 @@ use Illuminate\Http\Request;
  */
 final class LiveCheckController
 {
+    /** More than any sign-up form sends; with no cap, thousands of long words exhaust the memory. */
+    private const MAX_WORDS = 20;
+
     /** @throws InvalidConfiguration */
     public function __invoke(Request $request, PolicyFactory $factory): JsonResponse
     {
-        $input = $request->validate([
+        $rules = [
             'password' => ['present', 'string'],
-            'words' => ['sometimes', 'list'],
-            'words.*' => ['string'],
-        ]);
+            'words' => ['sometimes', 'list', 'max:'.self::MAX_WORDS],
+        ];
 
-        $words = array_values(array_filter((array) ($input['words'] ?? []), is_string(...)));
+        // Laravel expands words.* to one rule per word, so only for a list that is short enough.
+        // all(), as validate() reads: input() leaves out an uploaded file sent as a word.
+        if (is_array($sent = $request->all()['words'] ?? null) && count($sent) <= self::MAX_WORDS) {
+            $rules['words.*'] = ['string'];
+        }
+
+        $input = $request->validate($rules);
+        $words = (array) ($input['words'] ?? []);
         $user = $request->user();
 
         if ($user instanceof HasPasswordPolicyWords) {
@@ -37,7 +46,7 @@ final class LiveCheckController
         /** @var string $password */
         $password = $input['password'];
 
-        $result = $factory->policy()->checkQuick($password, new UserContext($words));
+        $result = $factory->policy()->checkQuick($password, new UserContext(PasswordPolicyRule::text($words)));
 
         return new JsonResponse([
             'passed' => $result->passed(),

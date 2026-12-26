@@ -2,6 +2,7 @@
 
 use CompertMe\LaravelPasswordPolicy\Tests\Fixtures\HistoryUser;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\App;
 
 const LIVE_URL = '/password-policy/check';
@@ -76,6 +77,45 @@ it('refuses a request it can\'t check (T003-AC6)', function (array $body) {
     'words not a list' => [['password' => 'short', 'words' => 'Mona']],
     'words keyed' => [['password' => 'short', 'words' => ['first' => 'Mona']]],
 ]);
+
+it('takes 20 words and refuses 21, without a message per word', function () {
+    enableLiveCheck();
+
+    $this->postJson(LIVE_URL, ['password' => QUICK_PASS, 'words' => array_fill(0, 20, 'Cairo')])->assertOk();
+
+    $errors = $this->postJson(LIVE_URL, ['password' => QUICK_PASS, 'words' => array_fill(0, 21, 1)])
+        ->assertUnprocessable()->json('errors');
+    expect(array_keys($errors))->toBe(['words']);
+});
+
+it('refuses an uploaded file sent as a word', function () {
+    enableLiveCheck();
+
+    // As PHP reads a multipart body: the file is not in the input.
+    $this->call('POST', LIVE_URL, ['password' => QUICK_PASS], [], ['words' => [UploadedFile::fake()->create('a.txt')]], ['HTTP_ACCEPT' => 'application/json'])
+        ->assertUnprocessable();
+});
+
+it('names every wrong field at once', function () {
+    enableLiveCheck();
+
+    $errors = $this->postJson(LIVE_URL, ['words' => ['Mona', 1]])->assertUnprocessable()->json('errors');
+    expect(array_keys($errors))->toBe(['password', 'words.1']);
+});
+
+it('skips a value from the user model that is not text', function () {
+    enableLiveCheck();
+    $user = new class extends HistoryUser
+    {
+        public function passwordPolicyWords(): array
+        {
+            return [7, null, str('Mona')];
+        }
+    };
+
+    expect($this->actingAs($user)->postJson(LIVE_URL, ['password' => 'Mona'])->assertOk()->json('violations.*.code'))
+        ->toContain('context_word');
+});
 
 it('checks an empty password (T003-AC6)', function () {
     enableLiveCheck();

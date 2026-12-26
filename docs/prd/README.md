@@ -34,10 +34,11 @@
 | ID | Title | Area | Status |
 | --- | --- | --- | --- |
 | [P001](P001-laravel-bridge--validation-and-history.md) | Laravel bridge: validation and history | The validation rule, config, screening, messages and the history table | Accepted, amended by P003 and P004 |
-| [P002](P002-laravel-bridge--developer-tools.md) | Laravel bridge: developer tools | The live check, the check and install commands, and the AI-agent guidelines | Accepted, amended by P003 |
+| [P002](P002-laravel-bridge--developer-tools.md) | Laravel bridge: developer tools | The live check, the check and install commands, and the AI-agent guidelines | Accepted, amended by P003 and P006 |
 | [P003](P003-laravel-bridge--breach-check-by-default.md) | Laravel bridge: breach check on by default | The published config's screening and the install command's breach-check defaults | Accepted |
 | [P004](P004-laravel-bridge--history-per-user-model.md) | Laravel bridge: history rows per user model | Which user a history row belongs to, and when rows are deleted | Accepted, amended by P005 |
 | [P005](P005-laravel-bridge--history-per-user-table.md) | Laravel bridge: history rows per user table | Which user a history row belongs to | Accepted |
+| [P006](P006-laravel-bridge--hash-as-password-and-word-cap.md) | Laravel bridge: a hash as a password, and a cap on live-check words | The validation rule and the live check | Accepted |
 
 ## Glossary
 
@@ -62,3 +63,4 @@
 | 2026-12-07 | P004 added as Proposed: history rows per user model; amends P001 (R20) and folds P001-A2 once Accepted. Decision records now go on `feature/laravel-bridge` and are pushed |
 | 2026-12-07 | P004 accepted by CompertMe; P001-R20 amended and P001-A2 folded into P004-R1 |
 | 2026-12-07 | P005 added and accepted: a history row names the user's table instead of the morph class; amends P004 (R1). Found by the Fable review of T007 |
+| 2026-12-26 | P006 added and accepted: the rule refuses a password that is itself a hash, and the live check takes at most 20 words. Amends P002 (R4) |

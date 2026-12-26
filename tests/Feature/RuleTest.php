@@ -9,6 +9,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Hashing\HashManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 
 const GOOD_PASSWORD = 'quiet-harbor-lantern-91';
@@ -35,6 +36,27 @@ it('leaves a word that is not a string to its own field\'s rules', function () {
     ])->errors();
 
     expect($errors->keys())->toBe(['name']);
+});
+
+it('compares a word given as $request->string()', function (Closure $rule) {
+    expect(messagesFor('MonaHassanAbdelrahman', $rule(str('Mona Hassan Abdelrahman'))))->toBe([sentence('context_word')]);
+})->with([
+    'for()' => [fn ($word) => PasswordPolicyRule::for([$word], [])],
+    'forUser()' => [fn ($word) => PasswordPolicyRule::forUser(new WordsUser([$word]), [])],
+]);
+
+it('refuses a password that is itself a hash, before any slow check', function (string $hash) {
+    expect(messagesFor($hash, PasswordPolicyRule::for([], [])))->toBe([sentence('*')]);
+
+    Http::assertNothingSent();
+})->with([
+    'bcrypt' => [fn () => password_hash('short', PASSWORD_BCRYPT, ['cost' => 4])],
+    'argon2id' => [fn () => password_hash('short', PASSWORD_ARGON2ID, ['memory_cost' => 1024, 'time_cost' => 1])],
+]);
+
+it('takes a password that only looks like a hash', function () {
+    // Not a hash to PHP or to Laravel's `hashed` cast, which hashes it like any other text.
+    expect(messagesFor('$2y$04$my-own-long-password', PasswordPolicyRule::for([], [])))->toBe([]);
 });
 
 it('throws when words come without hashes while history is on (T001-AC10)', function () {

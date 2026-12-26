@@ -10,7 +10,7 @@
     ],
     "require": {
         "php": "^8.2",
-        "compertme/password-policy": "^1.0.1",
+        "compertme/password-policy": "^1.1",
         "guzzlehttp/guzzle": "^7.8|^8.0",
         "laravel/framework": "^12.6|^13.0",
         "laravel/prompts": "^0.3"

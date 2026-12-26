@@ -1,9 +1,12 @@
 <?php
 
+use CompertMe\LaravelPasswordPolicy\Events\BreachCheckUnavailable;
 use CompertMe\LaravelPasswordPolicy\PasswordPolicyRule;
 use CompertMe\LaravelPasswordPolicy\PolicyFactory;
 use CompertMe\PasswordPolicy\Exceptions\InvalidConfiguration;
+use CompertMe\PasswordPolicy\UnavailableReason;
 use Illuminate\Http\Client\StrayRequestException;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 
 const BREACHED = 'quiet-harbor-lantern-91';
@@ -102,3 +105,36 @@ it('passes when the API answers 503 and the choice is allow (P001-R5)', function
 
     expect(messagesFor(BREACHED, PasswordPolicyRule::for([], [])))->toBe([]);
 });
+
+it('dispatches one outage event that holds only the reason, on allow and on reject (T008)', function (string $choice, Closure $answer, UnavailableReason $reason) {
+    config(['password-policy.breach_check' => ['enabled' => true, 'on_unavailable' => $choice, 'timeout' => 2]]);
+    fakeRange($answer());
+    Event::fake([BreachCheckUnavailable::class]);
+
+    messagesFor(BREACHED, PasswordPolicyRule::for(['Mona'], []));
+
+    Event::assertDispatchedTimes(BreachCheckUnavailable::class, 1);
+    // The whole event, private properties too: no password, hash, user word or field name.
+    expect((array) Event::dispatched(BreachCheckUnavailable::class)[0][0])->toBe(['reason' => $reason]);
+})->with(['allow', 'reject'])->with([
+    '503' => [fn () => Http::response('', 503), UnavailableReason::HttpStatus],
+    'no connection' => [fn () => Http::failedConnection(), UnavailableReason::Transport],
+    'an answer that is not a range' => [fn () => Http::response('<html>'), UnavailableReason::InvalidResponse],
+]);
+
+it('dispatches no outage event when the service answers, the check is off or a quick rule refused first (T008)', function (bool $enabled, string $password, int $status, int $requests) {
+    config(['password-policy.breach_check' => ['enabled' => $enabled, 'on_unavailable' => 'reject', 'timeout' => 2]]);
+    // With the check off, the policy needs a blocklist file; any file will do.
+    config(['password-policy.blocklists.files' => [__FILE__]]);
+    fakeRange(Http::response(rangeAnswer('another-password-entirely', 1), $status));
+    Event::fake([BreachCheckUnavailable::class]);
+
+    messagesFor($password, PasswordPolicyRule::for([], []));
+
+    Event::assertNotDispatched(BreachCheckUnavailable::class);
+    Http::assertSentCount($requests);
+})->with([
+    'answers' => [true, BREACHED, 200, 1],
+    'check off' => [false, BREACHED, 503, 0],
+    'too short' => [true, 'short', 503, 0],
+]);
