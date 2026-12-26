@@ -2,9 +2,9 @@
 
 All notable changes to this package are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For versions before 1.2.0, see the [tags](https://github.com/CompertMe/laravel-password-policy/tags).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-26
 
-Requires `compertme/password-policy` 1.1, which refuses a few more passwords: see its [CHANGELOG](https://github.com/CompertMe/password-policy/blob/main/CHANGELOG.md).
+Requires `compertme/password-policy` 1.1, which refuses a few more passwords: see its [CHANGELOG](https://github.com/CompertMe/password-policy/blob/v1.1.0/CHANGELOG.md).
 
 ### Added
 
@@ -22,3 +22,5 @@ Requires `compertme/password-policy` 1.1, which refuses a few more passwords: se
 - When a history row can't be saved, the error no longer holds the user's password hash.
 - A word given as `$request->string('name')` is now compared with the password; it was skipped before.
 - The live check no longer fails when `passwordPolicyWords()` returns a value that isn't text.
+
+[1.2.0]: https://github.com/CompertMe/laravel-password-policy/releases/tag/v1.2.0

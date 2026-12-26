@@ -3,10 +3,10 @@
 | Field | Value |
 | --- | --- |
 | ID | T008 |
-| Status | In Review |
+| Status | Done |
 | Created | 2026-12-26 |
 | Feature | [Laravel bridge](../roadmap-laravel-bridge.md) |
-| Branch | feat/breach-check-event |
+| Branch | feature/laravel-bridge |
 | Depends on | T007 |
 | PRDs | None |
 | TDRs | None |
@@ -31,3 +31,4 @@ The core reports an outage in `Result::breachCheck()` and the bridge dropped it,
 | Date | Status | Note |
 | --- | --- | --- |
 | 2026-12-26 | In Review | Built without planning first; tests and PHPStan run, not reviewed, not committed. |
+| 2026-12-26 | Done | Reviewed by Codex Sol and Fable with the rest of v1.2.0; commit c24b2bd. |
